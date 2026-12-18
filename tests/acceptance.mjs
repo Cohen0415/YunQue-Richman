@@ -87,3 +87,32 @@ assert.deepEqual(result.issues, []);
 assert.equal(result.net, jan.net - 2300n);
 assert.equal(result.settled.net, jan.settled.net - 1300n);
 assert.equal(result.delta, jan.delta - 1300n);
+
+import { makePdf } from "../src/pdf.ts";
+import { PDFDocument } from "pdf-lib";
+const font = readFileSync("src/fonts/NotoSansSC-Regular.ttf");
+const pdfRows = Array.from({ length: 51 }, (_, i) => ({
+  bold: i === 50,
+  cells: ["银行卡" + i, "−2,800.00", "—", "—", "—"],
+}));
+pdfRows[0].cells[0] = "长期储蓄账户".repeat(6);
+const sheetData = {
+  title: "资产负债表",
+  basis: "期末余额",
+  headers: ["项目", "2025-01", "2024-12", "差额", "变动幅度"],
+  rows: pdfRows,
+};
+const pdf = await PDFDocument.load(
+  await makePdf(
+    [
+      sheetData,
+      { ...sheetData, title: "收支结余表", rows: pdfRows.slice(1, 3) },
+    ],
+    font,
+    "2025-01-31",
+  ),
+);
+assert.equal(pdf.getPageCount(), 4);
+assert.match(pdf.getTitle(), /2025-01/);
+assert.ok(pdf.getPages().every((p) => p.getWidth() > p.getHeight()));
+console.log("通过：PDF 长名称、多页和合并报表");

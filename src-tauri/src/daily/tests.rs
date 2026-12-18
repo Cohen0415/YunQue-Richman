@@ -20,7 +20,9 @@ fn setup() -> Result<Connection> {
         },
     )?;
     let dir = std::env::temp_dir().join(format!(
-        "yunque-test-{}",
+        "yunque-test-{}-{:?}-{}",
+        std::process::id(),
+        std::thread::current().id(),
         chrono::Utc::now().timestamp_nanos_opt().unwrap()
     ));
     std::fs::create_dir(&dir)?;

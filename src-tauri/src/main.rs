@@ -39,17 +39,27 @@ fn change_activity(
 fn export_file(
     db: tauri::State<Db>,
     app: tauri::AppHandle,
+    label: Option<String>,
     ext: String,
     bytes: Vec<u8>,
 ) -> Result<String, String> {
     let _guard = db.lock()?;
-    if !matches!(ext.as_str(), "xlsx" | "csv") {
+    if !matches!(ext.as_str(), "xlsx" | "csv" | "pdf") {
         return Err("不支持此格式".into());
     }
     let dir = app.path().download_dir().map_err(|e| e.to_string())?;
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let label = label.unwrap_or_default();
+    if label.chars().count() > 40 || !label.chars().all(|c| c.is_alphanumeric() || c == '-') {
+        return Err("无效的导出名称".into());
+    }
+    let prefix = if label.is_empty() {
+        String::new()
+    } else {
+        format!("{label}-")
+    };
     let file = dir.join(format!(
-        "云雀记账-{}.{}",
+        "云雀记账-{prefix}{}.{}",
         chrono::Local::now().format("%Y%m%d-%H%M%S-%f"),
         ext
     ));

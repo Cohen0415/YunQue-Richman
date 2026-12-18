@@ -1,6 +1,6 @@
 {
   "productName": "云雀记账",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "identifier": "cn.yunque.richman",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -19,12 +19,13 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self'; connect-src ipc: http://ipc.localhost; style-src 'self' 'unsafe-inline'; img-src 'self' data:"
+      "csp": "default-src 'self'; connect-src 'self' ipc: http://ipc.localhost; style-src 'self' 'unsafe-inline'; img-src 'self' data:"
     }
   },
   "bundle": {
     "active": true,
     "targets": ["nsis"],
+    "resources": {"../src/fonts/OFL.txt":"fonts/OFL.txt"},
     "windows": {
       "webviewInstallMode": { "type": "skip" },
       "nsis": { "languages": ["SimpChinese"], "installMode": "currentUser" }

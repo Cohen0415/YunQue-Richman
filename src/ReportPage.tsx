@@ -4,6 +4,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { report, type State, type Line } from "./reports";
 import { money, today } from "./model";
 import { download, type Grid } from "./export";
+import fontUrl from "./fonts/NotoSansSC-Regular.ttf?url";
 import "./reports.css";
 const names = ["资产负债表", "收支结余表", "现金流量表", "结余调节表"];
 function previous(period: string) {
@@ -73,44 +74,92 @@ export default function Reports({
   const comparable = prev >= data.opening.date.slice(0, prev.length);
   const current = report(data, code, paid, today);
   const old = report(data, prev, paid, today);
-  const basis =
-    tab === 1
-      ? paid
-        ? "按实际收付"
-        : "按归属月"
-      : ["期末余额", "", "按实际收付", "两种口径对照"][tab];
-  const lines = [...current.tables[tab]];
-  const key = (line: Line) => String(!!line.bold) + line.name;
-  const prior = new Map(old.tables[tab].map((r) => [key(r), r.value]));
-  if (comparable) {
-    const before = old.tables[tab];
-    before.forEach((r, i) => {
-      if (lines.some((l) => key(l) === key(r))) return;
-      const subtotal = before.slice(i + 1).find((l) => l.bold);
-      const index = subtotal
-        ? lines.findIndex((l) => key(l) === key(subtotal))
-        : -1;
-      lines.splice(index < 0 ? lines.length : index, 0, {
-        ...r,
-        value: 0n,
-        items: [],
+  function table(tab: number) {
+    const basis =
+      tab === 1
+        ? paid
+          ? "按实际收付"
+          : "按归属月"
+        : ["期末余额", "", "按实际收付", "两种口径对照"][tab];
+    const lines = [...current.tables[tab]];
+    const key = (line: Line) => String(!!line.bold) + line.name;
+    const prior = new Map(old.tables[tab].map((r) => [key(r), r.value]));
+    if (comparable) {
+      const before = old.tables[tab];
+      before.forEach((r, i) => {
+        if (lines.some((l) => key(l) === key(r))) return;
+        const subtotal = before.slice(i + 1).find((l) => l.bold);
+        const index = subtotal
+          ? lines.findIndex((l) => key(l) === key(subtotal))
+          : -1;
+        lines.splice(index < 0 ? lines.length : index, 0, {
+          ...r,
+          value: 0n,
+          items: [],
+        });
       });
-    });
+    }
+    const grid: Grid = [
+      [names[tab], code, basis, "单位：元"],
+      ["项目", code, prev, "差额", "变动幅度"],
+      ...lines.map((r) => {
+        const b = prior.get(key(r)) ?? 0n;
+        return [
+          r.name,
+          r.value,
+          ...(comparable
+            ? [b, r.value - b, percent(r.value, b)]
+            : ["—", "—", "—"]),
+        ];
+      }),
+    ];
+    return { basis, lines, grid };
   }
-  const grid: Grid = [
-    [names[tab], code, basis, "单位：元"],
-    ["项目", code, prev, "差额", "变动幅度"],
-    ...lines.map((r) => {
-      const b = prior.get(key(r)) ?? 0n;
-      return [
-        r.name,
-        r.value,
-        ...(comparable
-          ? [b, r.value - b, percent(r.value, b)]
-          : ["—", "—", "—"]),
-      ];
-    }),
+  const { basis, lines, grid } = table(tab);
+  const [exporting, setExporting] = useState(false);
+  const issues = [
+    ...new Set([...current.issues, ...(comparable ? old.issues : [])]),
   ];
+  async function pdf(all: boolean) {
+    setExporting(true);
+    message("正在生成 PDF…");
+    try {
+      const [{ makePdf }, res] = await Promise.all([
+        import("./pdf"),
+        fetch(fontUrl),
+      ]);
+      if (!res.ok) throw Error("无法读取本地中文字体");
+      const sheets = (all ? [0, 1, 2, 3] : [tab]).map((i) => {
+        const t = table(i);
+        return {
+          title: names[i],
+          basis: t.basis,
+          headers: t.grid[1].map(String),
+          rows: t.lines.map((r, j) => ({
+            bold: !!r.bold,
+            cells: t.grid[j + 2].map((c) =>
+              typeof c === "bigint" ? money(c) : c,
+            ),
+          })),
+        };
+      });
+      const bytes = await makePdf(
+        sheets,
+        new Uint8Array(await res.arrayBuffer()),
+        today,
+      );
+      const path = await invoke<string>("export_file", {
+        ext: "pdf",
+        bytes: Array.from(bytes),
+        label: code + "-" + (all ? "财务报表" : names[tab]),
+      });
+      message("已导出：" + path);
+    } catch (e) {
+      message("PDF 导出失败：" + String(e));
+    } finally {
+      setExporting(false);
+    }
+  }
   function save(rows: Grid, ext: string) {
     download(rows, ext)
       .then((path) => message("已导出：" + path))
@@ -186,8 +235,8 @@ export default function Reports({
               {code} · {basis}
             </small>
           </h2>
-          {current.issues.length ? (
-            <div role="alert">{current.issues.join("；")}</div>
+          {issues.length ? (
+            <div role="alert">{issues.join("；")}</div>
           ) : (
             <p className="verified">
               四项核对通过　·　点击项目查看凭证　·　单位：元
@@ -222,22 +271,33 @@ export default function Reports({
           {!comparable && <p>上期早于起账期间，无可比数据。</p>}
           <div className="tools actions">
             <Button
-              disabled={!!current.issues.length}
+              type="primary"
+              loading={exporting}
+              disabled={!!issues.length}
+              onClick={() => pdf(false)}
+            >
+              导出 PDF
+            </Button>
+            <Button
+              disabled={!!issues.length || exporting}
+              onClick={() => pdf(true)}
+            >
+              整套 PDF
+            </Button>
+            <Button
+              disabled={!!issues.length}
               onClick={() => save(grid, "csv")}
             >
               导出 CSV
             </Button>
             <Button
-              disabled={!!current.issues.length}
+              disabled={!!issues.length}
               onClick={() => save(grid, "xlsx")}
             >
               导出 Excel
             </Button>
-            <Button
-              disabled={!!current.issues.length}
-              onClick={() => window.print()}
-            >
-              打印 / 保存 PDF
+            <Button disabled={!!issues.length} onClick={() => window.print()}>
+              打印
             </Button>
           </div>
         </section>
@@ -281,9 +341,7 @@ export default function Reports({
           <p>结账会锁定所选月及之前的凭证和期初余额。</p>
           <Button
             block
-            disabled={
-              busy || !!current.issues.length || month <= data.closed || annual
-            }
+            disabled={busy || !!issues.length || month <= data.closed || annual}
             onClick={() =>
               modal.confirm({
                 title: "确认结账至 " + month + "？",
