@@ -44,6 +44,7 @@
 2. `npm run desktop` 启动桌面开发模式（单独打开浏览器不能读写账本）。
 3. `npm test` 运行数据库及报表联合测试，`npm run build` 检查类型并构建前端。
 4. `npm run tauri -- build --debug --no-bundle` 生成带内嵌页面的 `src-tauri/target/debug/yunque.exe`。正式构建去掉 --debug，输出到 release。
+5. `npm run tauri -- build --bundles nsis` 生成当前用户可安装的简体中文安装包，输出到 `src-tauri/target/release/bundle/nsis`。加上 `--debug` 则生成预览安装包。安装程序不会下载 WebView2，请确保系统已安装 WebView2 Runtime。安装版和免安装版共用同一本机账本，切换版本前先退出应用。
 
 ## 首次建账验收
 
