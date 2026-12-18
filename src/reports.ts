@@ -72,6 +72,7 @@ export function report(
   );
   let startCash = 0n,
     startNet = 0n,
+    noncash = 0n,
     adjustment = 0n,
     prepaid = 0n,
     receivable = 0n,
@@ -98,6 +99,16 @@ export function report(
         continue;
       }
       if (kind === "收入" || kind === "支出") {
+        if (inside && e.mode === "高级凭证") {
+          if (e.category === "非现金") noncash += n;
+          else
+            add(
+              kind === "收入" ? received : paidOut,
+              name,
+              kind === "收入" ? -n : n,
+              e,
+            );
+        }
         if (inside)
           add(
             kind === "收入" ? earned : spent,
@@ -124,7 +135,8 @@ export function report(
       if (kind === "信用卡") card -= n;
       if (
         e.mode !== "资产估值" &&
-        ["投资", "房贷", "车贷", "其他借款"].includes(kind)
+        e.category !== "非现金" &&
+        ["投资", "实物资产", "房贷", "车贷", "其他借款"].includes(kind)
       )
         capital -= n;
     }
@@ -136,6 +148,15 @@ export function report(
     if (!movement) continue;
     const m = e.mode;
     const label = e.category || e.target;
+    if (m === "高级凭证") {
+      add(
+        flows[["日常", "投资", "借贷"].indexOf(e.category)],
+        e.category + " · 高级凭证",
+        movement,
+        e,
+      );
+      continue;
+    }
     const group = ["偿还贷款", "信用卡还款"].includes(m)
       ? 2
       : ["投资买入", "投资赎回"].includes(m) || label === "投资收益"
@@ -199,7 +220,7 @@ export function report(
   verify("现金变动不符", endCash - startCash - delta.value);
   verify(
     "收支口径调节不符",
-    accrual.net + prepaid + receivable + card - settled.net,
+    accrual.net + noncash + prepaid + receivable + card - settled.net,
   );
   verify("现金结余与现金流不符", settled.net + capital - delta.value);
   const selected = paid ? settled : accrual;
@@ -234,12 +255,17 @@ export function report(
         row("权责结余", accrual.net, active, true),
         row("预付减少 / 增加", prepaid, matching(["预付"])),
         row("应收减少 / 增加", receivable, matching(["应收款"])),
+        row(
+          "非现金收支调节",
+          noncash,
+          active.filter((e) => e.category === "非现金"),
+        ),
         row("信用卡欠款变化", card, matching(["信用卡"])),
         row("实际收付结余", settled.net, active, true),
         row(
           "投资与还本净流量",
           capital,
-          matching(["投资", "房贷", "车贷", "其他借款"]),
+          matching(["投资", "实物资产", "房贷", "车贷", "其他借款"]),
         ),
         delta,
       ],

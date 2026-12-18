@@ -45,10 +45,12 @@ const income = ["工资", "奖金", "投资收益", "租金", "其他收入"];
 import { automatic, report, type State } from "./reports";
 import Reports from "./ReportPage";
 import { LockButtons } from "./Protection";
+import Journal from "./Journal";
 import Budget from "./Budget";
 import Trend from "./Trend";
 export default function Dashboard({ onEdit }: { onEdit: () => void }) {
   const [data, set] = useState<State>();
+  const [manual, journal] = useState(false);
   const [page, view] = useState(false);
   const [interest, rate] = useState("");
   const [months, spread] = useState("12");
@@ -86,7 +88,7 @@ export default function Dashboard({ onEdit }: { onEdit: () => void }) {
   useEffect(() => {
     function key(e: KeyboardEvent) {
       if (!e.ctrlKey) return;
-      if (e.key.toLowerCase() === "n" && !mode && data && !busy) {
+      if (e.key.toLowerCase() === "n" && !manual && !mode && data && !busy) {
         e.preventDefault();
         open();
       }
@@ -97,7 +99,7 @@ export default function Dashboard({ onEdit }: { onEdit: () => void }) {
     }
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [mode, data, busy]);
+  }, [mode, data, busy, manual]);
   if (!data) return <div className="loading">{error || "正在读取流水…"}</div>;
   const { opening, entries, balances, revision } = data;
   const accounts = [...opening.rows, ...automatic]
@@ -117,6 +119,7 @@ export default function Dashboard({ onEdit }: { onEdit: () => void }) {
     (e) =>
       (!search ||
         [
+          ...e.lines.map((line) => line[0]),
           e.note,
           e.account,
           e.target,
@@ -129,8 +132,10 @@ export default function Dashboard({ onEdit }: { onEdit: () => void }) {
           .includes(search.trim().toLowerCase())) &&
       (!kind || kind === e.mode) &&
       (!filter ||
-        filter === e.account ||
-        (modes.indexOf(e.mode) >= 2 && filter === e.target)),
+        e.lines.some(
+          ([name, k]) =>
+            name === filter && !["收入", "支出", "净资产"].includes(k),
+        )),
   );
   const valuation = mode === "资产估值";
   const sources = valuation
@@ -235,10 +240,33 @@ export default function Dashboard({ onEdit }: { onEdit: () => void }) {
             <h1>{page ? "财务报表" : "财务概览"}</h1>
             <p>起账于 {opening.date}　·　人民币（元）</p>
           </div>
-          <Button type="primary" size="large" onClick={open} disabled={busy}>
-            <Plus size={18} />
-            记一笔 <kbd>Ctrl N</kbd>
-          </Button>
+          {manual && (
+            <Journal
+              data={data}
+              expense={expense}
+              income={income}
+              cancel={() => journal(false)}
+              done={(s, d) => {
+                set(s);
+                period(d.slice(0, 7));
+                query("");
+                filterBy("");
+                type("");
+                fail("");
+                view(false);
+                journal(false);
+              }}
+            />
+          )}
+          <div className="tools">
+            <Button size="large" disabled={busy} onClick={() => journal(true)}>
+              高级凭证
+            </Button>
+            <Button type="primary" size="large" onClick={open} disabled={busy}>
+              <Plus size={18} />
+              记一笔 <kbd>Ctrl N</kbd>
+            </Button>
+          </div>
         </div>
         {page ? (
           <Reports
@@ -317,7 +345,7 @@ export default function Dashboard({ onEdit }: { onEdit: () => void }) {
                       onChange={(e) => type(e.target.value)}
                     >
                       <option value="">全部类型</option>
-                      {modes.map((m) => (
+                      {[...modes, "高级凭证"].map((m) => (
                         <option key={m}>{m}</option>
                       ))}
                     </select>
@@ -334,7 +362,8 @@ export default function Dashboard({ onEdit }: { onEdit: () => void }) {
                           <Icon size={19} />
                         </div>
                         <div className="detail">
-                          <strong>{i < 2 ? e.target : e.mode}</strong>　{e.note}
+                          <strong>{i >= 0 && i < 2 ? e.target : e.mode}</strong>
+                          　{e.note}
                           <p>
                             {e.date}　{e.account}
                             {i >= 2
@@ -354,6 +383,19 @@ export default function Dashboard({ onEdit }: { onEdit: () => void }) {
                                   .length +
                                 " 期"}
                           </p>
+                          {e.mode === "高级凭证" && (
+                            <details>
+                              <summary>查看 {e.lines.length} 条分录</summary>
+                              {e.lines.map(([a, k, n], j) => (
+                                <p key={j}>
+                                  {BigInt(n) > 0n ? "借" : "贷"} · {k} · {a}　
+                                  {money(
+                                    BigInt(n) > 0n ? BigInt(n) : -BigInt(n),
+                                  )}
+                                </p>
+                              ))}
+                            </details>
+                          )}
                           {!!e.allocation.length && (
                             <p>
                               抵扣：

@@ -304,3 +304,19 @@ fn value_changes_and_reversal() -> Result<()> {
     assert_eq!(c.balances[3], "80000");
     Ok(())
 }
+
+#[test]
+fn split_posting() -> Result<()> {
+    let mut db = setup()?;
+    let rev = snapshot(&db)?.revision;
+    let input = |amount: &str| {
+        serde_json::from_value(serde_json::json!({"date":"2024-03-02","note":"超市","activity":"日常","lines":[["餐饮","支出","100"],["购物","支出","200"],["银行","银行",amount],["现金","现金","-50"]]})).unwrap()
+    };
+    assert!(crate::manual::post(&mut db, rev, input("-249")).is_err());
+    let s = crate::manual::post(&mut db, rev, input("-250"))?;
+    assert_eq!(&s.balances[..2], ["9750", "-50"]);
+    assert_eq!(s.entries[0].lines.len(), 4);
+    let back = change(&mut db, s.revision, None, Some(s.revision))?;
+    assert_eq!(back.balances[0], "10000");
+    Ok(())
+}

@@ -76,8 +76,12 @@ pub fn backup(db: &mut Connection, dir: &Path, restore: &str) -> Result<Vec<Stri
             None,
         )?;
         match old.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))? {
-            3 => old.execute_batch(include_str!("../migrations/004.sql"))?,
-            4 => (),
+            3 => {
+                old.execute_batch(include_str!("../migrations/004.sql"))?;
+                old.execute_batch(include_str!("../migrations/005.sql"))?;
+            }
+            4 => old.execute_batch(include_str!("../migrations/005.sql"))?,
+            5 => (),
             _ => return Err("此版本的备份不支持直接恢复".into()),
         }
         crate::budget::init(&old)?;

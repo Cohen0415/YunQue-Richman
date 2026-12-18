@@ -58,3 +58,32 @@ assert.equal(
   valuation.tables[0].at(-1).value,
   jan.tables[0].at(-1).value + 13000n,
 );
+
+const mixed = structuredClone(data);
+mixed.opening.rows.push({ name: "车", kind: "实物资产", cents: "100000" });
+mixed.entries.push(
+  {
+    mode: "高级凭证",
+    category: "非现金",
+    date: "2025-01-04",
+    lines: [
+      ["交通", "支出", "1000"],
+      ["车", "实物资产", "-1000"],
+    ],
+  },
+  {
+    mode: "高级凭证",
+    category: "日常",
+    date: "2025-01-04",
+    lines: [
+      ["交通", "支出", "500"],
+      ["餐饮", "支出", "800"],
+      ["银行", "银行", "-1300"],
+    ],
+  },
+);
+const result = report(mixed, "2025-01", false, "2025-01-31");
+assert.deepEqual(result.issues, []);
+assert.equal(result.net, jan.net - 2300n);
+assert.equal(result.settled.net, jan.settled.net - 1300n);
+assert.equal(result.delta, jan.delta - 1300n);

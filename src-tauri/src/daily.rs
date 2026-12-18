@@ -8,7 +8,7 @@ mod tests;
 
 pub fn init(db: &mut Connection, dir: &Path) -> Result<()> {
     let version: i64 = db.query_row("PRAGMA user_version", [], |r| r.get(0))?;
-    if version > 4 {
+    if version > 5 {
         return Err("请用新版云雀打开账本".into());
     }
     db.execute_batch("PRAGMA foreign_keys=ON")?;
@@ -58,6 +58,21 @@ pub fn init(db: &mut Connection, dir: &Path) -> Result<()> {
         }
         let tx = db.transaction()?;
         tx.execute_batch(include_str!("../migrations/004.sql"))?;
+        tx.commit()?;
+    }
+    if version < 5 {
+        if version == 4 {
+            db.backup(
+                "main",
+                dir.join(format!(
+                    "ledger-v4-{}.db",
+                    chrono::Local::now().timestamp_micros()
+                )),
+                None,
+            )?;
+        }
+        let tx = db.transaction()?;
+        tx.execute_batch(include_str!("../migrations/005.sql"))?;
         tx.commit()?;
     }
     Ok(())
@@ -120,7 +135,7 @@ pub fn snapshot(db: &Connection) -> Result<State> {
         positions.insert((name, kind), amounts.len());
         amounts.push(0);
     }
-    let mut stmt=db.prepare("SELECT t.id,t.entry_date,t.mode,t.note,t.cents,d.name,d.kind,c.name,c.kind,t.interest,t.parent,t.category,(SELECT value FROM valuations WHERE voucher_id=t.id) FROM active_daily t JOIN accounts d ON d.id=t.debit JOIN accounts c ON c.id=t.credit ORDER BY t.entry_date,t.id")?;
+    let mut stmt=db.prepare("SELECT t.id,t.entry_date,t.mode,t.note,t.cents,d.name,d.kind,c.name,c.kind,t.interest,t.parent,t.category,(SELECT value FROM valuations WHERE voucher_id=t.id) FROM events t JOIN accounts d ON d.id=t.debit JOIN accounts c ON c.id=t.credit ORDER BY t.entry_date,t.id")?;
     let mut lines=db.prepare("SELECT a.name,a.kind,p.cents FROM postings p JOIN accounts a ON p.account_id=a.id WHERE p.voucher_id=? ORDER BY p.cents DESC")?;
     let mut rows = stmt.query([])?;
     let mut entries = Vec::new();
@@ -132,11 +147,21 @@ pub fn snapshot(db: &Connection) -> Result<State> {
         }
         let mode: String = r.get(2)?;
         let n: i64 = r.get(4)?;
-        let (d, dk, c, ck): (String, String, String, String) =
+        let (d, dk, c, _ck): (String, String, String, String) =
             (r.get(5)?, r.get(6)?, r.get(7)?, r.get(8)?);
         let interest: i64 = r.get(9)?;
         let mut allocation = vec![];
-        for (name, kind, delta) in [(&d, &dk, n - interest), (&c, &ck, -n)] {
+        let details = lines
+            .query_map([r.get::<_, i64>(0)?], |line| {
+                Ok((
+                    line.get::<_, String>(0)?,
+                    line.get::<_, String>(1)?,
+                    line.get::<_, i64>(2)?.to_string(),
+                ))
+            })?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        for (name, kind, text) in &details {
+            let delta = text.parse::<i64>()?;
             if matches!(kind.as_str(), "收入" | "支出" | "净资产") {
                 continue;
             }
@@ -203,15 +228,7 @@ pub fn snapshot(db: &Connection) -> Result<State> {
             allocation,
             parent: r.get(10)?,
             category: r.get(11)?,
-            lines: lines
-                .query_map([r.get::<_, i64>(0)?], |line| {
-                    Ok((
-                        line.get(0)?,
-                        line.get(1)?,
-                        line.get::<_, i64>(2)?.to_string(),
-                    ))
-                })?
-                .collect::<rusqlite::Result<Vec<_>>>()?,
+            lines: details,
         });
     }
     entries.reverse();

@@ -7,6 +7,7 @@ mod budget;
 mod daily;
 mod ledger;
 mod manage;
+mod manual;
 use ledger::Book;
 
 #[tauri::command]
@@ -89,7 +90,8 @@ fn main() {
             export_file,
             audit,
             budget::budget,
-            access::protection
+            access::protection,
+            manual::journal
         ])
         .run(tauri::generate_context!())
         .expect("无法启动云雀记账");
