@@ -1,8 +1,9 @@
+import { ThemeProvider, ThemePicker } from "./Theme";
 import Help from "./Help";
 import { useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { invoke, isTauri } from "@tauri-apps/api/core";
-import { ConfigProvider, Button, Modal } from "antd";
+import { Button, Modal } from "antd";
 import {
   Wallet,
   Landmark,
@@ -193,6 +194,7 @@ function App() {
             <ShieldCheck size={16} />
             本地离线
           </small>
+          <ThemePicker />
           <Help first={!saved} />
         </div>
       </header>
@@ -271,17 +273,9 @@ function App() {
   );
 }
 createRoot(document.getElementById("root")!).render(
-  <ConfigProvider
-    theme={{
-      token: {
-        colorPrimary: "#136b57",
-        borderRadius: 9,
-        fontFamily: "inherit",
-      },
-    }}
-  >
+  <ThemeProvider>
     <Protection>
       <App />
     </Protection>
-  </ConfigProvider>,
+  </ThemeProvider>,
 );

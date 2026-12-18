@@ -1,0 +1,47 @@
+:root {
+  --primary: #136b57;
+  --deep: color-mix(in srgb, var(--primary) 80%, black);
+  --tint: color-mix(in srgb, var(--primary) 6%, white);
+  --highlight: color-mix(in srgb, var(--primary) 12%, white);
+  --muted: color-mix(in srgb, var(--primary) 15%, #69717a);
+  --ink: color-mix(in srgb, var(--primary) 20%, #252931);
+  accent-color: var(--primary);
+}
+.theme-options {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.theme-options button {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 10px 14px;
+  background: white;
+  color: var(--ink);
+  border: 1px solid transparent;
+  border-radius: 10px;
+  cursor: pointer;
+  font: inherit;
+}
+.theme-options button:hover {
+  background: var(--tint);
+}
+.theme-options button[aria-pressed="true"] {
+  background: var(--tint);
+  border-color: var(--primary);
+  color: var(--primary);
+}
+.theme-options span {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  color: white;
+}
+@media (max-width: 1180px) {
+  header > div > span {
+    display: none;
+  }
+}

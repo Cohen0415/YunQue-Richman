@@ -59,16 +59,16 @@ export default memo(function Trend({
             xy.map((p) => "L" + p.x + " " + p.y).join(" ") +
             " L252 65 Z"
           }
-          fill="#ecf7f1"
+          fill="var(--tint)"
         />
         <polyline
           points={xy.map((p) => p.x + "," + p.y).join(" ")}
-          stroke="#227960"
+          stroke="var(--primary)"
           fill="none"
           strokeWidth="2"
         />
         {xy.map((p, i) => (
-          <circle key={i} cx={p.x} cy={p.y} r="4" fill="#227960">
+          <circle key={i} cx={p.x} cy={p.y} r="4" fill="var(--primary)">
             <title>
               {points[i].month} · {money(points[i].balance)}
             </title>

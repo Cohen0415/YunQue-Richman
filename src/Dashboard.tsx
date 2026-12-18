@@ -1,3 +1,4 @@
+import { ThemePicker } from "./Theme";
 import Help from "./Help";
 import { useState, useEffect } from "react";
 import { invoke } from "@tauri-apps/api/core";
@@ -232,6 +233,7 @@ export default function Dashboard({ onEdit }: { onEdit: () => void }) {
             <ShieldCheck size={16} />
             本地离线
           </small>
+          <ThemePicker />
           <Help />
           <LockButtons />
         </div>

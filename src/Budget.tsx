@@ -140,7 +140,7 @@ export default function Budget({
             <progress
               max={100}
               value={Math.min(pct, 100)}
-              style={{ accentColor: left < 0n ? "#be4636" : "#136b57" }}
+              style={{ accentColor: left < 0n ? "#be4636" : "var(--primary)" }}
             />
             <div>
               <span>

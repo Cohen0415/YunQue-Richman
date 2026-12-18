@@ -49,7 +49,7 @@ td {
 }
 th {
   font-weight: 500;
-  color: #6c817b;
+  color: var(--muted);
   font-size: 13px;
 }
 td:first-child,
@@ -57,15 +57,15 @@ th:first-child {
   text-align: left;
 }
 .subtotal {
-  background: #f1f7f4;
+  background: var(--tint);
   font-weight: 600;
 }
 tbody tr:hover {
-  background: #e5f2ef;
+  background: var(--highlight);
   cursor: pointer;
 }
 [role="status"] {
-  color: #136b57;
+  color: var(--primary);
 }
 @media print {
   header,

@@ -2,8 +2,8 @@
   box-sizing: border-box;
 }
 body {
-  background: #f4f7f6;
-  color: #203531;
+  background: color-mix(in srgb, var(--primary) 4%, white);
+  color: var(--ink);
   font:
     14px "Microsoft YaHei UI",
     sans-serif;
@@ -42,7 +42,7 @@ header > div > span {
   margin-left: 10px;
   padding-left: 20px;
   font-size: 14px;
-  color: #798881;
+  color: var(--muted);
   font-weight: 400;
 }
 header small,
@@ -50,7 +50,7 @@ h2 button {
   margin-left: auto;
 }
 small {
-  color: #267760;
+  color: var(--primary);
   font-weight: 500;
   font-size: 13px;
 }
@@ -66,7 +66,7 @@ h1 {
   font-size: 27px;
 }
 p {
-  color: #72807e;
+  color: var(--muted);
   margin: 8px 0 0;
 }
 .layout {
@@ -99,10 +99,10 @@ h2 {
 }
 h2 svg,
 h2 button.ant-btn {
-  color: #196c58;
+  color: var(--primary);
 }
 h2 small {
-  background: #edf6f2;
+  background: var(--tint);
   padding: 2px 8px;
   border-radius: 10px;
 }
@@ -121,7 +121,7 @@ h2 small {
   text-align: right;
 }
 .labels {
-  color: #77837e;
+  color: var(--muted);
   font-size: 13px;
   padding-bottom: 7px;
 }
@@ -134,7 +134,7 @@ select {
   border-radius: 8px;
   height: 38px;
   padding: 0 11px;
-  outline-color: #258971;
+  outline-color: var(--primary);
 }
 input[aria-invalid="true"] {
   border-color: #cc4531;
@@ -148,10 +148,18 @@ aside {
 }
 .hero {
   background:
-    radial-gradient(circle at 106% 112%, #2c8167 23%, transparent 23.5%),
-    radial-gradient(circle at 110% 120%, #20745e 39%, transparent 39.5%),
-    #115948;
-  color: #d4eee6;
+    radial-gradient(
+      circle at 106% 112%,
+      color-mix(in srgb, var(--primary) 85%, white) 23%,
+      transparent 23.5%
+    ),
+    radial-gradient(
+      circle at 110% 120%,
+      color-mix(in srgb, var(--primary) 95%, white) 39%,
+      transparent 39.5%
+    ),
+    var(--deep);
+  color: var(--highlight);
   padding: 25px;
 }
 b {
@@ -166,10 +174,10 @@ article {
 }
 article div {
   padding: 9px 0;
-  color: #687770;
+  color: var(--muted);
 }
 strong {
-  color: #223932;
+  color: var(--ink);
 }
 hr {
   border: 0;

@@ -2,12 +2,12 @@
   color: white;
 }
 .help-dialog p {
-  color: #47605b;
+  color: var(--muted);
   line-height: 1.8;
   margin: 16px 0;
 }
 .guide-card {
-  background: linear-gradient(125deg, #10463d, #19755e);
+  background: linear-gradient(125deg, var(--deep), var(--primary));
   color: white;
   padding: 20px 24px;
   border-radius: 14px;
@@ -21,7 +21,7 @@
 }
 .guide-card > div:first-child,
 .guide-card small {
-  color: #b9efdc;
+  color: var(--highlight);
   font-size: 12px;
 }
 .guide-card h3 {
