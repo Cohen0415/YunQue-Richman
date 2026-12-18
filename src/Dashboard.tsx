@@ -93,7 +93,8 @@ export default function Dashboard({ onEdit }: { onEdit: () => void }) {
   }
   useEffect(() => {
     function key(e: KeyboardEvent) {
-      if (!e.ctrlKey || document.querySelector(".help-dialog")) return;
+      if (!e.ctrlKey || document.querySelector(".help-dialog,.transfer-dialog"))
+        return;
       if (e.key.toLowerCase() === "n" && !manual && !mode && data && !busy) {
         e.preventDefault();
         open();

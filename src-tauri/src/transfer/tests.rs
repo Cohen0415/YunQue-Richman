@@ -1,0 +1,82 @@
+use super::*;
+use crate::{manage, position::Position};
+fn setup(name: &str) -> Result<Connection> {
+    let mut db = Connection::open_in_memory()?;
+    daily::init(&mut db, Path::new("."))?;
+    budget::init(&db)?;
+    ledger::save(
+        &mut db,
+        ledger::Book {
+            date: "2024-01-01".into(),
+            revision: 0,
+            rows: vec![
+                ledger::Account {
+                    name: name.into(),
+                    kind: "银行".into(),
+                    cents: "100000".into(),
+                    position: None,
+                },
+                ledger::Account {
+                    name: "黄金".into(),
+                    kind: "投资".into(),
+                    cents: "80000".into(),
+                    position: Some(Position {
+                        unit: "克".into(),
+                        quantity: "1000000".into(),
+                        cost: None,
+                    }),
+                },
+            ],
+        },
+    )?;
+    let input = serde_json::from_value(
+        serde_json::json!({"date":"2024-01-02","mode":"投资买入","account":name,"target":"黄金","quantity":"250000","cents":"20000","note":"加仓"}),
+    )?;
+    let rev = daily::snapshot(&db)?.revision;
+    daily::change(&mut db, rev, Some(input), None)?;
+    budget::apply(
+        &mut db,
+        "2024-01",
+        Some(BTreeMap::from([("餐饮".to_owned(), "60000".to_owned())])),
+    )?;
+    let rev = daily::snapshot(&db)?.revision;
+    manage::close(&mut db, "2024-01", rev)?;
+    Ok(db)
+}
+fn rows(db: &Connection) -> Result<serde_json::Value> {
+    Ok(serde_json::to_value(collect(db, prefs())?.tables)?)
+}
+fn prefs() -> Preferences {
+    Preferences {
+        theme: "#2363ad".into(),
+        guide: true,
+    }
+}
+
+#[test]
+fn roundtrip_and_rollback() -> Result<()> {
+    let dir = std::env::temp_dir().join(format!(
+        "yunque-transfer-{}",
+        chrono::Local::now().timestamp_micros()
+    ));
+    let old = setup("原账户")?;
+    let mut new = setup("本机账户")?;
+    let before = rows(&new)?;
+    let pass = "迁移测试-123456";
+    let bytes = std::fs::read(write_archive(&dir, "测试", &old, prefs(), pass)?)?;
+    let mut damaged = bytes.clone();
+    *damaged.last_mut().unwrap() ^= 1;
+    assert!(decrypt(&mut damaged, pass).is_err());
+    assert!(decrypt(&mut bytes.clone(), "wrong-password").is_err());
+    let preview = restore(&mut new, &dir, bytes.clone(), pass, prefs(), None)?;
+    assert_eq!(preview.transactions, 1);
+    assert_eq!(preview.accounts, 2);
+    assert_eq!(rows(&new)?, before);
+    let info = restore(&mut new, &dir, bytes, pass, prefs(), Some(preview.token))?;
+    assert_eq!(rows(&new)?, rows(&old)?);
+    assert_eq!(info.settings.theme, "#2363ad");
+    let mut backup = std::fs::read(info.backup.unwrap())?;
+    assert_eq!(rows(&rebuild(&mut decrypt(&mut backup, pass)?)?)?, before);
+    std::fs::remove_dir_all(dir)?;
+    Ok(())
+}

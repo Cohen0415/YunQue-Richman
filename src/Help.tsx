@@ -1,3 +1,4 @@
+import Transfer from "./Transfer";
 import { useState } from "react";
 import { Button, Modal, Progress, Alert } from "antd";
 import { CircleHelp, Wallet, Receipt, ChartColumn } from "lucide-react";
@@ -43,7 +44,7 @@ export default function Help({ first = false }: { first?: boolean }) {
   const [panel, setPanel] = useState<"guide" | "help" | null>(() => {
     if (first) {
       try {
-        if (!localStorage.getItem(key)) return "guide";
+        if (localStorage.getItem(key) !== "1") return "guide";
       } catch {
         return "guide";
       }
@@ -136,6 +137,7 @@ export default function Help({ first = false }: { first?: boolean }) {
                 <Button type="text" onClick={close}>
                   跳过引导
                 </Button>
+                {first && step === 0 && <Transfer first />}
                 {step > 0 && (
                   <Button onClick={() => setStep(step - 1)}>上一步</Button>
                 )}
@@ -170,6 +172,7 @@ export default function Help({ first = false }: { first?: boolean }) {
                 </Button>
               </div>
               <p>仅在检查和下载更新时连接 GitHub，不上传账本。</p>
+              <Transfer first={first} disabled={!!busy} />
               {error && <Alert type="error" showIcon message={error} />}
               {release === null && (
                 <Alert type="success" showIcon message="已是最新版本" />

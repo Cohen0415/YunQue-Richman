@@ -1,3 +1,4 @@
+import Transfer from "./Transfer";
 import { OpeningPosition } from "./Holdings";
 import { decimal, pack, micros } from "./positions";
 import { ThemeProvider, ThemePicker } from "./Theme";
@@ -236,6 +237,7 @@ function App() {
             <ShieldCheck size={16} />
             本地离线
           </small>
+          {!saved && <Transfer first disabled={busy} />}
           <ThemePicker />
           <Help first={!saved} />
         </div>

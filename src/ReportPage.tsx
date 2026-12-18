@@ -1,3 +1,4 @@
+import Transfer from "./Transfer";
 import { useState, useEffect } from "react";
 import { Button, Modal } from "antd";
 import { invoke } from "@tauri-apps/api/core";
@@ -371,7 +372,10 @@ export default function Reports({
           )}
         </section>
         <section>
-          <h2>账本备份</h2>
+          <h2>
+            账本备份
+            <Transfer disabled={busy} />
+          </h2>
           <p>{files[0]}</p>
           <Button
             block

@@ -1,6 +1,6 @@
 [package]
 name = "yunque"
-version = "0.7.1"
+version = "0.8.0"
 edition = "2021"
 license = "MIT"
 repository = "https://github.com/Cohen0415/YunQue-Richman"
@@ -11,6 +11,8 @@ publish = false
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
+ring = "0.17"
+base64 = "0.22"
 tauri-plugin-updater = "2"
 argon2 = "0.5"
 rand_core = { version = "0.6", features = ["getrandom"] }

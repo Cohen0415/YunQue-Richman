@@ -9,6 +9,7 @@ mod ledger;
 mod manage;
 mod manual;
 mod position;
+mod transfer;
 mod updates;
 use ledger::Book;
 
@@ -97,6 +98,8 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             updates::check_update,
             updates::install_update,
+            transfer::export_transfer,
+            transfer::import_transfer,
             load_book,
             save_book,
             activity,
