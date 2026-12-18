@@ -77,8 +77,8 @@ export function OpeningPosition({
               买入总成本（元）
               <input
                 inputMode="decimal"
-                value={p.cost}
-                placeholder="含手续费"
+                value={p.cost ?? ""}
+                placeholder="选填，未知可留空"
                 onChange={(e) => change({ cost: e.target.value })}
               />
             </label>
@@ -100,8 +100,9 @@ export function OpeningPosition({
             {valid && value !== null && row.cents
               ? "期初市值 " +
                 money(value) +
-                "　浮动盈亏 " +
-                profit(value, BigInt(valid.cost))
+                (valid.cost === null
+                  ? "　未填成本，不计算盈亏"
+                  : "　浮动盈亏 " + profit(value, BigInt(valid.cost)))
               : "数量和单价最多 6 位小数。输入单价自动计算余额，或直接填写上方余额。"}
           </p>
         </>
@@ -130,7 +131,7 @@ export function Holdings({
       </h2>
       {rows.map(({ name, p, value }) => {
         const q = BigInt(p.quantity),
-          c = BigInt(p.cost);
+          c = p.cost === null ? null : BigInt(p.cost);
         return (
           <div key={name} className="holding">
             <div>
@@ -150,17 +151,26 @@ export function Holdings({
             </div>
             <div>
               当前单价 {price(value, q) || "—"}
-              <span>成本均价 {price(c, q) || "—"}</span>
+              {c !== null && <span>成本均价 {price(c, q) || "—"}</span>}
             </div>
-            <div>
-              总成本<span>{money(c)}</span>
-            </div>
-            <div>
-              浮动盈亏
-              <strong className={value > c ? "green" : value < c ? "red" : ""}>
-                {profit(value, c)}
-              </strong>
-            </div>
+            {c === null ? (
+              <span>成本未登记，不计算盈亏</span>
+            ) : (
+              <>
+                {" "}
+                <div>
+                  总成本<span>{money(c)}</span>
+                </div>
+                <div>
+                  浮动盈亏
+                  <strong
+                    className={value > c ? "green" : value < c ? "red" : ""}
+                  >
+                    {profit(value, c)}
+                  </strong>
+                </div>
+              </>
+            )}
           </div>
         );
       })}

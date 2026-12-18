@@ -1,6 +1,6 @@
 import { money, parse } from "./model";
 
-export type Position = { unit: string; quantity: string; cost: string };
+export type Position = { unit: string; quantity: string; cost: string | null };
 export function micros(s: string) {
   if (!/^\d{1,12}(\.\d{0,6})?$/.test(s)) return null;
   const [whole, part = ""] = s.split(".");
@@ -21,9 +21,13 @@ export function market(qty: bigint, quote: string) {
 }
 export function pack(p: Position) {
   const quantity = micros(p.quantity);
-  const cost = parse(p.cost);
-  if (quantity === null || cost === null || !p.cost) return null;
-  return { unit: p.unit, quantity: String(quantity), cost: String(cost) };
+  const cost = parse(p.cost ?? "");
+  if (quantity === null || cost === null) return null;
+  return {
+    unit: p.unit,
+    quantity: String(quantity),
+    cost: p.cost ? String(cost) : null,
+  };
 }
 export function profit(value: bigint, cost: bigint) {
   const diff = value - cost;

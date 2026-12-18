@@ -38,7 +38,10 @@ const fromDb = (b: Book): Book => ({
       ? {
           ...r.position,
           quantity: decimal(BigInt(r.position.quantity)),
-          cost: money(BigInt(r.position.cost)).replaceAll(",", ""),
+          cost:
+            r.position.cost === null
+              ? ""
+              : money(BigInt(r.position.cost)).replaceAll(",", ""),
         }
       : undefined,
     cents: money(BigInt(r.cents)).replaceAll(",", ""),
@@ -105,8 +108,8 @@ function App() {
       if (!r.position) continue;
       const p = pack(r.position);
       if (!p || !r.cents || (r.quote && micros(r.quote) === null))
-        return fail(r.name + "：请检查数量、总成本和期初市值");
-      if (BigInt(p.quantity) === 0n && (BigInt(p.cost) || parse(r.cents)))
+        return fail(r.name + "：请填写数量和期初市值，成本选填且最多两位小数");
+      if (BigInt(p.quantity) === 0n && (BigInt(p.cost ?? 0) || parse(r.cents)))
         return fail(r.name + "：零持仓的市值和成本须为零");
     }
     setBusy(true);

@@ -325,7 +325,7 @@ fn position_cost_and_reversal() -> Result<()> {
         position: Some(crate::position::Position {
             unit: "克".into(),
             quantity: "10000000".into(),
-            cost: "700000".into(),
+            cost: Some("700000".into()),
         }),
     });
     ledger::save(&mut db, b)?;
@@ -345,18 +345,43 @@ fn position_cost_and_reversal() -> Result<()> {
         "945000",
         "2025-02-01",
     )?;
-    assert_eq!(s.holdings[3].as_ref().unwrap().cost, "740000");
+    assert_eq!(
+        s.holdings[3].as_ref().unwrap().cost.as_deref(),
+        Some("740000")
+    );
     assert!(trade(&mut db, "投资赎回", "11000000", "945000").is_err());
     assert!(trade(&mut db, "投资赎回", "3500000", "300000").is_err());
     let s = trade(&mut db, "投资赎回", "3500000", "315000")?;
     let p = s.holdings[3].as_ref().unwrap();
-    assert_eq!((&p.quantity[..], &p.cost[..]), ("7000000", "493333"));
+    assert_eq!(
+        (&p.quantity[..], p.cost.as_deref().unwrap()),
+        ("7000000", "493333")
+    );
     assert_eq!(s.balances[3], "630000");
     let full = trade(&mut db, "投资赎回", "7000000", "630000")?;
-    assert_eq!(full.holdings[3].as_ref().unwrap().cost, "0");
+    assert_eq!(
+        full.holdings[3].as_ref().unwrap().cost.as_deref(),
+        Some("0")
+    );
     let undo = change(&mut db, full.revision, None, Some(full.revision))?;
     assert_eq!(undo.balances, s.balances);
-    assert_eq!(undo.holdings[3].as_ref().unwrap().cost, "493333");
+    assert_eq!(
+        undo.holdings[3].as_ref().unwrap().cost.as_deref(),
+        Some("493333")
+    );
+    // 清除期初成本后重新回放加仓、估值及部分赎回，不应凭空产生收益。
+    let mut book = undo.opening;
+    book.rows[3].position.as_mut().unwrap().cost = None;
+    ledger::save(&mut db, book)?;
+    let unknown = snapshot(&db)?;
+    assert_eq!(unknown.balances, s.balances);
+    assert_eq!(unknown.holdings[3].as_ref().unwrap().cost, None);
+    trade(&mut db, "投资赎回", "7000000", "630000")?;
+    let fresh = trade(&mut db, "投资买入", "1000000", "92000")?;
+    assert_eq!(
+        fresh.holdings[3].as_ref().unwrap().cost.as_deref(),
+        Some("92000")
+    );
     Ok(())
 }
 

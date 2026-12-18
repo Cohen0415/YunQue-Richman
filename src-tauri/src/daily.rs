@@ -8,7 +8,7 @@ mod tests;
 
 pub fn init(db: &mut Connection, dir: &Path) -> Result<()> {
     let version: i64 = db.query_row("PRAGMA user_version", [], |r| r.get(0))?;
-    if version > 6 {
+    if version > 7 {
         return Err("请用新版云雀打开账本".into());
     }
     db.execute_batch("PRAGMA foreign_keys=ON")?;
@@ -88,6 +88,21 @@ pub fn init(db: &mut Connection, dir: &Path) -> Result<()> {
         }
         let tx = db.transaction()?;
         tx.execute_batch(include_str!("../migrations/006.sql"))?;
+        tx.commit()?;
+    }
+    if version < 7 {
+        if version == 6 {
+            db.backup(
+                "main",
+                dir.join(format!(
+                    "ledger-v6-{}.db",
+                    chrono::Local::now().timestamp_micros()
+                )),
+                None,
+            )?;
+        }
+        let tx = db.transaction()?;
+        tx.execute_batch(include_str!("../migrations/007.sql"))?;
         tx.commit()?;
     }
     Ok(())

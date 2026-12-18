@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 pub struct Position {
     pub unit: String,
     pub quantity: String,
-    pub cost: String,
+    pub cost: Option<String>,
 }
 
 pub fn load(db: &Connection, revision: i64, rows: &mut [Account]) -> Result<()> {
@@ -22,7 +22,7 @@ pub fn load(db: &Connection, revision: i64, rows: &mut [Account]) -> Result<()> 
         row.position = Some(Position {
             unit: r.get(1)?,
             quantity: r.get::<_, i64>(2)?.to_string(),
-            cost: r.get::<_, i64>(3)?.to_string(),
+            cost: r.get::<_, Option<i64>>(3)?.map(|c| c.to_string()),
         });
     }
     Ok(())
@@ -31,15 +31,15 @@ pub fn load(db: &Connection, revision: i64, rows: &mut [Account]) -> Result<()> 
 impl Position {
     pub fn save(&self, db: &Connection, v: i64, a: i64, kind: &str, value: i64) -> Result<()> {
         let qty = self.quantity.parse::<i64>()?;
-        let cost = self.cost.parse::<i64>()?;
+        let cost = self.cost.as_deref().map(str::parse::<i64>).transpose()?;
         if !matches!(kind, "投资" | "实物资产")
             || !matches!(
                 self.unit.as_str(),
                 "克" | "股" | "份" | "枚" | "件" | "盎司"
             )
             || qty < 0
-            || !(0..=99_999_999_999_999).contains(&cost)
-            || (qty == 0 && (cost != 0 || value != 0))
+            || cost.is_some_and(|c| !(0..=99_999_999_999_999).contains(&c))
+            || (qty == 0 && (cost.unwrap_or(0) != 0 || value != 0))
         {
             return Err("请检查持仓单位、数量和成本；零持仓的成本和市值须为零".into());
         }
@@ -58,7 +58,7 @@ impl Position {
         delta: i64,
     ) -> Result<()> {
         let qty = self.quantity.parse::<i64>()?;
-        let cost = self.cost.parse::<i64>()?;
+        let cost = self.cost.as_deref().map(str::parse::<i64>).transpose()?;
         if mode == "资产估值" && qty > 0 {
             return Ok(());
         }
@@ -77,7 +77,12 @@ impl Position {
         let (remaining, basis) = if mode == "投资买入" {
             (
                 qty.checked_add(n).ok_or("持仓数量超限")?,
-                cost.checked_add(delta).ok_or("成本超限")?,
+                if qty == 0 {
+                    Some(delta)
+                } else {
+                    cost.map(|c| c.checked_add(delta).ok_or("成本超限"))
+                        .transpose()?
+                },
             )
         } else {
             if n > qty {
@@ -89,10 +94,17 @@ impl Position {
             if portion(before) != -delta {
                 return Err("赎回金额与持仓市值不匹配，请先按成交价估值或检查后续赎回".into());
             }
-            (qty - n, cost - portion(cost))
+            (
+                qty - n,
+                if n == qty {
+                    Some(0)
+                } else {
+                    cost.map(|c| c - portion(c))
+                },
+            )
         };
         self.quantity = remaining.to_string();
-        self.cost = basis.to_string();
+        self.cost = basis.map(|c| c.to_string());
         Ok(())
     }
 }
