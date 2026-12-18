@@ -39,3 +39,22 @@ assert.ok(sheet.includes("贷款利息") && sheet.includes("<v>-2800.00</v>"));
 console.log(
   "通过：跨年双口径、三表联查、未来分摊、空期间、不平衡预警及 Excel 金额",
 );
+
+const revalued = structuredClone(data);
+revalued.opening.rows.push({ name: "基金", kind: "投资", cents: "10000" });
+revalued.entries.push({
+  mode: "资产估值",
+  date: "2025-01-03",
+  lines: [
+    ["基金", "投资", "3000"],
+    ["估值变动", "净资产", "-3000"],
+  ],
+});
+const valuation = report(revalued, "2025-01", false, "2025-01-31");
+assert.deepEqual(valuation.issues, []);
+assert.equal(valuation.net, jan.net);
+assert.equal(valuation.delta, jan.delta);
+assert.equal(
+  valuation.tables[0].at(-1).value,
+  jan.tables[0].at(-1).value + 13000n,
+);

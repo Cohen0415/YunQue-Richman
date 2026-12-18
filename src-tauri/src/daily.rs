@@ -8,7 +8,7 @@ mod tests;
 
 pub fn init(db: &mut Connection, dir: &Path) -> Result<()> {
     let version: i64 = db.query_row("PRAGMA user_version", [], |r| r.get(0))?;
-    if version > 3 {
+    if version > 4 {
         return Err("请用新版云雀打开账本".into());
     }
     db.execute_batch("PRAGMA foreign_keys=ON")?;
@@ -46,6 +46,18 @@ pub fn init(db: &mut Connection, dir: &Path) -> Result<()> {
         }
         let tx = db.transaction()?;
         tx.execute_batch(include_str!("../migrations/003.sql"))?;
+        tx.commit()?;
+    }
+    if version < 4 {
+        if version == 3 {
+            let file = dir.join(format!(
+                "ledger-v3-{}.db",
+                chrono::Local::now().timestamp_micros()
+            ));
+            db.backup("main", file, None)?;
+        }
+        let tx = db.transaction()?;
+        tx.execute_batch(include_str!("../migrations/004.sql"))?;
         tx.commit()?;
     }
     Ok(())
@@ -108,7 +120,7 @@ pub fn snapshot(db: &Connection) -> Result<State> {
         positions.insert((name, kind), amounts.len());
         amounts.push(0);
     }
-    let mut stmt=db.prepare("SELECT t.id,t.entry_date,t.mode,t.note,t.cents,d.name,d.kind,c.name,c.kind,t.interest,t.parent,t.category FROM active_daily t JOIN accounts d ON d.id=t.debit JOIN accounts c ON c.id=t.credit ORDER BY t.entry_date,t.id")?;
+    let mut stmt=db.prepare("SELECT t.id,t.entry_date,t.mode,t.note,t.cents,d.name,d.kind,c.name,c.kind,t.interest,t.parent,t.category,(SELECT value FROM valuations WHERE voucher_id=t.id) FROM active_daily t JOIN accounts d ON d.id=t.debit JOIN accounts c ON c.id=t.credit ORDER BY t.entry_date,t.id")?;
     let mut lines=db.prepare("SELECT a.name,a.kind,p.cents FROM postings p JOIN accounts a ON p.account_id=a.id WHERE p.voucher_id=? ORDER BY p.cents DESC")?;
     let mut rows = stmt.query([])?;
     let mut entries = Vec::new();
@@ -125,7 +137,7 @@ pub fn snapshot(db: &Connection) -> Result<State> {
         let interest: i64 = r.get(9)?;
         let mut allocation = vec![];
         for (name, kind, delta) in [(&d, &dk, n - interest), (&c, &ck, -n)] {
-            if kind == "收入" || kind == "支出" {
+            if matches!(kind.as_str(), "收入" | "支出" | "净资产") {
                 continue;
             }
             let i = *positions
@@ -160,18 +172,21 @@ pub fn snapshot(db: &Connection) -> Result<State> {
                     continue;
                 }
                 amounts[i] = amounts[i].checked_add(delta).ok_or("余额超限")?;
+                if mode == "资产估值" && amounts[i] != r.get::<_, i64>(12)? {
+                    return Err("此更改会影响后续估值，请先按日期从后往前撤销估值".into());
+                }
                 if kind == "投资" && amounts[i] < 0 {
                     return Err("赎回本金超过投资余额，收益请另记为投资收益".into());
                 }
             }
         }
-        let (account, target) =
-            if matches!(mode.as_str(), "收入" | "跨期收入" | "确认收入" | "投资赎回")
-            {
-                (d, c)
-            } else {
-                (c, d)
-            };
+        let (account, target) = if (mode == "资产估值" && dk != "净资产")
+            || matches!(mode.as_str(), "收入" | "跨期收入" | "确认收入" | "投资赎回")
+        {
+            (d, c)
+        } else {
+            (c, d)
+        };
         entries.push(Entry {
             id: r.get(0)?,
             input: Input {
@@ -319,6 +334,44 @@ fn record(tx: &Connection, current: &State, x: &Input) -> Result<i64> {
         return Err("日期须在起账日至今天之间".into());
     }
     let n = x.cents.parse::<i64>()?;
+    if x.mode == "资产估值" {
+        if !(0..=99_999_999_999_999).contains(&n) {
+            return Err("请输入有效的估值金额".into());
+        }
+        let i = current
+            .opening
+            .rows
+            .iter()
+            .position(|a| a.name == x.account && matches!(a.kind.as_str(), "实物资产" | "投资"))
+            .ok_or("请选择实物资产或投资账户")?;
+        let id:i64=tx.query_row("SELECT a.id FROM accounts a JOIN opening_accounts o ON o.account_id=a.id WHERE o.voucher_id=? AND a.name=?",params![current.opening.revision,x.account],|r|r.get(0))?;
+        if current.entries.iter().any(|e| {
+            e.input.date > x.date
+                && e.lines.iter().any(|(name, k, _)| {
+                    name == &x.account && matches!(k.as_str(), "实物资产" | "投资")
+                })
+        }) {
+            return Err("估值日期不能早于该资产最近一次变动".into());
+        }
+        let delta = n - current.balances[i].parse::<i64>()?;
+        if delta == 0 {
+            return Err("估值没有变化".into());
+        }
+        tx.execute(
+            "INSERT INTO vouchers(entry_date,kind) VALUES (?,'DAILY')",
+            [&x.date],
+        )?;
+        let v = tx.last_insert_rowid();
+        tx.execute(
+            "INSERT INTO postings VALUES (?1,?2,?3),(?1,-3,-?3)",
+            params![v, id, delta],
+        )?;
+        tx.execute(
+            "INSERT INTO valuations VALUES (?,?,?,?)",
+            params![v, id, n, x.note],
+        )?;
+        return Ok(v);
+    }
     if !(1..=99_999_999_999_999).contains(&n) || x.note.chars().count() > 200 {
         return Err("请检查金额和备注长度".into());
     }

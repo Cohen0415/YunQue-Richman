@@ -72,6 +72,7 @@ export function report(
   );
   let startCash = 0n,
     startNet = 0n,
+    adjustment = 0n,
     prepaid = 0n,
     receivable = 0n,
     card = 0n,
@@ -92,6 +93,10 @@ export function report(
     for (const [name, kind, cents] of e.lines) {
       const n = BigInt(cents);
       check += n;
+      if (kind === "净资产") {
+        if (inside) adjustment -= n;
+        continue;
+      }
       if (kind === "收入" || kind === "支出") {
         if (inside)
           add(
@@ -117,7 +122,11 @@ export function report(
       if (kind === "预付") prepaid -= n;
       if (kind === "应收款") receivable -= n;
       if (kind === "信用卡") card -= n;
-      if (["投资", "房贷", "车贷", "其他借款"].includes(kind)) capital -= n;
+      if (
+        e.mode !== "资产估值" &&
+        ["投资", "房贷", "车贷", "其他借款"].includes(kind)
+      )
+        capital -= n;
     }
     if (check) issues.push("凭证 #" + e.id + " 借贷不平：" + check + " 分");
     if (!inside) {
@@ -176,7 +185,7 @@ export function report(
   }
   const A = total("资产合计", assets),
     D = total("负债合计", debts);
-  const net = startNet + accrual.net;
+  const net = startNet + accrual.net + adjustment;
   const groups = flows.map((map, i) =>
     total(["日常活动净额", "投资活动净额", "借贷活动净额"][i], [
       ...map.values(),
@@ -211,6 +220,7 @@ export function report(
         D,
         row("期初净资产", startNet),
         row("本期权责结余", accrual.net, active),
+        row("估值变动", adjustment, matching(["净资产"])),
         row("期末净资产", net, active, true),
       ],
       selected.lines,

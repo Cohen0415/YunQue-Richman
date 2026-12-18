@@ -67,9 +67,21 @@ pub fn backup(db: &mut Connection, dir: &Path, restore: &str) -> Result<Vec<Stri
         {
             return Err("备份文件名无效".into());
         }
-        let old = Connection::open_with_flags(dir.join(restore), OpenFlags::SQLITE_OPEN_READ_ONLY)?;
-        if old.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))? != 3
-            || old.query_row("PRAGMA integrity_check", [], |r| r.get::<_, String>(0))? != "ok"
+        let source =
+            Connection::open_with_flags(dir.join(restore), OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+        let mut old = Connection::open_in_memory()?;
+        Backup::new(&source, &mut old)?.run_to_completion(
+            128,
+            std::time::Duration::from_millis(15),
+            None,
+        )?;
+        match old.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))? {
+            3 => old.execute_batch(include_str!("../migrations/004.sql"))?,
+            4 => (),
+            _ => return Err("此版本的备份不支持直接恢复".into()),
+        }
+        crate::budget::init(&old)?;
+        if old.query_row("PRAGMA integrity_check", [], |r| r.get::<_, String>(0))? != "ok"
             || old.prepare("PRAGMA foreign_key_check")?.exists([])?
             || !daily::snapshot(&old)?.issues.is_empty()
         {

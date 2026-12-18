@@ -25,6 +25,7 @@ const modes = [
   "跨期收入",
   "投资买入",
   "投资赎回",
+  "资产估值",
 ];
 const icons = [ArrowUpRight, ArrowDownLeft, ArrowLeftRight, CreditCard];
 const expense = [
@@ -130,9 +131,13 @@ export default function Dashboard({ onEdit }: { onEdit: () => void }) {
         filter === e.account ||
         (modes.indexOf(e.mode) >= 2 && filter === e.target)),
   );
-  const sources = accounts.filter(
-    (a) => cash.includes(a.kind) || (mode === "支出" && a.kind === "信用卡"),
-  );
+  const valuation = mode === "资产估值";
+  const sources = valuation
+    ? accounts.filter((a) => ["投资", "实物资产"].includes(a.kind))
+    : accounts.filter(
+        (a) =>
+          cash.includes(a.kind) || (mode === "支出" && a.kind === "信用卡"),
+      );
   const account =
     sources.find((a) => a.name === source)?.name ?? sources[0]?.name ?? "";
   const isIncome = mode === "收入" || mode === "跨期收入";
@@ -152,12 +157,19 @@ export default function Dashboard({ onEdit }: { onEdit: () => void }) {
                 : a.kind === "信用卡",
         )
         .map((a) => a.name);
-  const target = options.includes(dest) ? dest : (options[0] ?? "");
+  const target = valuation
+    ? "估值变动"
+    : options.includes(dest)
+      ? dest
+      : (options[0] ?? "");
   async function save(undo: number | null = null) {
     const n = parse(amount);
     if (!undo && mode === "偿还贷款" && (parse(interest) === null || !interest))
       return fail("请输入利息金额，纯本金请填 0");
-    if (!undo && (!n || !target || !account))
+    if (
+      !undo &&
+      ((!n && !(valuation && amount !== "" && n === 0n)) || !target || !account)
+    )
       return fail("请填写大于零的金额（最多两位小数），并选择可用账户。");
     lock(true);
     fail("");
@@ -353,7 +365,11 @@ export default function Dashboard({ onEdit }: { onEdit: () => void }) {
                           )}
                         </div>
                         <strong className={["red", "green"][i]}>
-                          {["−", "+"][i]}
+                          {e.mode === "资产估值"
+                            ? e.lines[0][1] === "净资产"
+                              ? "−"
+                              : "+"
+                            : ["−", "+"][i]}
                           {money(BigInt(e.cents))}
                         </strong>
                         <Button
@@ -492,7 +508,7 @@ export default function Dashboard({ onEdit }: { onEdit: () => void }) {
             id="amount"
             aria-label="金额"
             inputMode="decimal"
-            placeholder="¥ 0.00"
+            placeholder={valuation ? "新的资产总价值" : "¥ 0.00"}
             value={amount}
             onChange={(e) => fill(e.target.value)}
             required
@@ -511,7 +527,11 @@ export default function Dashboard({ onEdit }: { onEdit: () => void }) {
             </div>
           )}
           <label>
-            {isIncome || mode === "投资赎回" ? "收款账户" : "付款账户"}
+            {valuation
+              ? "估值账户"
+              : isIncome || mode === "投资赎回"
+                ? "收款账户"
+                : "付款账户"}
             <select
               value={account}
               onChange={(e) => {
@@ -527,7 +547,7 @@ export default function Dashboard({ onEdit }: { onEdit: () => void }) {
               ))}
             </select>
           </label>
-          {!category && (
+          {!category && !valuation && (
             <label>
               {mode === "转账"
                 ? "转入账户"
@@ -598,6 +618,11 @@ export default function Dashboard({ onEdit }: { onEdit: () => void }) {
               </label>
               <p>从付款当月开始，后续每月 1 日确认，尾差计入最后一期。</p>
             </>
+          )}
+          {valuation && (
+            <p>
+              填写该项资产的新总价值。差额计入净资产调整，不计收支。每项资产请单独建一个账户。
+            </p>
           )}
           {mode.startsWith("投资") && (
             <p>按本金记账，收益请另记「收入 → 投资收益」。</p>

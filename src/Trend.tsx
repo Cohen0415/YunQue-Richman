@@ -14,7 +14,7 @@ export default memo(function Trend({
     if (e.date > today) continue;
     const month = e.date.slice(0, 7);
     for (const [, kind, n] of e.lines)
-      if (kind === "收入" || kind === "支出")
+      if (kind === "收入" || kind === "支出" || kind === "净资产")
         changes.set(month, (changes.get(month) ?? 0n) - BigInt(n));
   }
   const date = new Date(today.slice(0, 7) + "-01T12:00:00");

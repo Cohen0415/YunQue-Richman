@@ -270,3 +270,37 @@ fn monthly_limits_are_atomic_and_obey_closure() -> Result<()> {
     assert_eq!(crate::budget::apply(&mut db, m, None)?, v);
     Ok(())
 }
+
+#[test]
+fn value_changes_and_reversal() -> Result<()> {
+    let mut db = setup()?;
+    let mut book = ledger::read(&db)?.unwrap();
+    book.rows.push(Account {
+        name: "车辆".into(),
+        kind: "实物资产".into(),
+        cents: "100000".into(),
+    });
+    ledger::save(&mut db, book)?;
+    let a = add(
+        &mut db,
+        "资产估值",
+        "车辆",
+        "估值变动",
+        "80000",
+        "2025-01-01",
+    )?;
+    assert_eq!(a.balances[3], "80000");
+    let b = add(
+        &mut db,
+        "资产估值",
+        "车辆",
+        "估值变动",
+        "99000",
+        "2025-01-02",
+    )?;
+    assert_eq!(b.balances[3], "99000");
+    assert!(change(&mut db, b.revision, None, Some(a.revision)).is_err());
+    let c = change(&mut db, b.revision, None, Some(b.revision))?;
+    assert_eq!(c.balances[3], "80000");
+    Ok(())
+}
