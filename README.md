@@ -28,6 +28,8 @@
 
 免安装版解压后直接打开 `云雀记账.exe`。两种版本共用本机账本。系统提示缺少 WebView2 时，安装 [Microsoft WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) 后重新打开。
 
+首次打开可跟随示例建账，也可直接跳过。点击右上角「帮助与更新」可回看引导、查看版本和检查更新。
+
 **常用快捷键**　<kbd>Ctrl</kbd> + <kbd>N</kbd> 新建记账　·　<kbd>Ctrl</kbd> + <kbd>S</kbd> 保存
 
 ## 核心功能介绍

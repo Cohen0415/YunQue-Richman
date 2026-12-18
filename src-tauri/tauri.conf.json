@@ -1,6 +1,6 @@
 {
   "productName": "云雀记账",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "identifier": "cn.yunque.richman",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -20,6 +20,13 @@
     ],
     "security": {
       "csp": "default-src 'self'; connect-src 'self' ipc: http://ipc.localhost; style-src 'self' 'unsafe-inline'; img-src 'self' data:"
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDQ2MDNENTE2ODI1ODQwNjQKUldSa1FGaUNGdFVEUnVhOUxBTUo5ODlyeFYxdWFCL29FUkNVL1NJa2Z3cjV2bmZhVU1mZTNpak8K",
+      "endpoints": ["https://github.com/Cohen0415/YunQue-Richman/releases/latest/download/latest.json"],
+      "windows": { "installMode": "passive" }
     }
   },
   "bundle": {

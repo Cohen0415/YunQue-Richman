@@ -8,6 +8,7 @@ mod daily;
 mod ledger;
 mod manage;
 mod manual;
+mod updates;
 use ledger::Book;
 
 #[tauri::command]
@@ -78,6 +79,8 @@ fn audit(db: tauri::State<Db>) -> Result<Vec<(String, String, i64, String)>, Str
 }
 fn main() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .manage(updates::Pending::default())
         .setup(|app| {
             let dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&dir)?;
@@ -91,6 +94,8 @@ fn main() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            updates::check_update,
+            updates::install_update,
             load_book,
             save_book,
             activity,

@@ -1,3 +1,4 @@
+import Help from "./Help";
 import { useState, useEffect } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { Button, Modal, Empty } from "antd";
@@ -87,7 +88,7 @@ export default function Dashboard({ onEdit }: { onEdit: () => void }) {
   }
   useEffect(() => {
     function key(e: KeyboardEvent) {
-      if (!e.ctrlKey) return;
+      if (!e.ctrlKey || document.querySelector(".help-dialog")) return;
       if (e.key.toLowerCase() === "n" && !manual && !mode && data && !busy) {
         e.preventDefault();
         open();
@@ -231,6 +232,7 @@ export default function Dashboard({ onEdit }: { onEdit: () => void }) {
             <ShieldCheck size={16} />
             本地离线
           </small>
+          <Help />
           <LockButtons />
         </div>
       </header>

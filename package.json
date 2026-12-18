@@ -5,7 +5,7 @@
   "license": "MIT",
   "repository": "github:Cohen0415/YunQue-Richman",
   "engines": { "node": ">=24" },
-  "version": "0.5.1",
+  "version": "0.6.0",
   "type": "module",
   "scripts": {
     "dev": "vite --port 1420 --strictPort",

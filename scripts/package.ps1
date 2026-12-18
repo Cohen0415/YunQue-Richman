@@ -15,7 +15,10 @@ foreach ($asset in @($installer, $portable)) {
   }
 }
 New-Item -ItemType Directory -Path $dest -Force | Out-Null
-Copy-Item -LiteralPath "$build/bundle/nsis/云雀记账_${version}_x64-setup.exe" -Destination $installer
+$source = "$build/bundle/nsis/云雀记账_${version}_x64-setup.exe"
+Copy-Item -LiteralPath $source -Destination $installer
+node "$root/scripts/update-manifest.mjs" "$source.sig"
+if ($LASTEXITCODE -ne 0) { throw "生成更新清单失败" }
 $stream = [IO.File]::Create($portable)
 try {
   $zip = [IO.Compression.ZipArchive]::new($stream, [IO.Compression.ZipArchiveMode]::Create)

@@ -1,3 +1,4 @@
+import Help from "./Help";
 import { useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { invoke, isTauri } from "@tauri-apps/api/core";
@@ -192,6 +193,7 @@ function App() {
             <ShieldCheck size={16} />
             本地离线
           </small>
+          <Help first={!saved} />
         </div>
       </header>
       <main>
