@@ -1,6 +1,6 @@
 {
   "productName": "云雀记账",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "identifier": "cn.yunque.richman",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -31,7 +31,12 @@
     },
     "windows": {
       "webviewInstallMode": { "type": "skip" },
-      "nsis": { "languages": ["SimpChinese"], "installMode": "currentUser" }
+      "nsis": {
+        "languages": ["SimpChinese"],
+        "installMode": "currentUser",
+        "installerIcon": "icons/icon.ico",
+        "uninstallerIcon": "icons/icon.ico"
+      }
     },
     "icon": [
       "icons/icon.ico"

@@ -20,11 +20,11 @@
 
 ## 生成草稿
 
-在已通过检查的提交上执行（以下以 0.5.0 为例）：
+在已通过检查的提交上执行（以下以 0.5.1 为例）：
 
 ```powershell
-git tag -a v0.5.0 -m "云雀记账 v0.5.0"
-git push origin v0.5.0
+git tag -a v0.5.1 -m "云雀记账 v0.5.1"
+git push origin v0.5.1
 ```
 
 工作流使用 GitHub 提供的令牌。构建任务只有读取权限；单独的草稿任务需要仓库允许 Actions 写入 Contents。标签版本不匹配时构建会停止。不要移动已经发布的标签。
@@ -33,7 +33,7 @@ git push origin v0.5.0
 
 ## 手动上传（替代自动打包）
 
-在 [新建 Release](https://github.com/Cohen0415/YunQue-Richman/releases/new) 选择 **Choose a tag**，输入 `v0.5.0`，选择从 `main` 创建标签，标题填「云雀记账 v0.5.0」。把本地 `release/` 中上面列出的三个文件拖到附件区。上传完成后点击 **Publish release**。已有自动生成的草稿时，直接编辑该草稿，不要重复创建同名版本。
+在 [新建 Release](https://github.com/Cohen0415/YunQue-Richman/releases/new) 选择 **Choose a tag**，输入 `v0.5.1`，选择从 `main` 创建标签，标题填「云雀记账 v0.5.1」。把本地 `release/` 中上面列出的三个文件拖到附件区。上传完成后点击 **Publish release**。已有自动生成的草稿时，直接编辑该草稿，不要重复创建同名版本。
 
 ## 本地制作附件
 
