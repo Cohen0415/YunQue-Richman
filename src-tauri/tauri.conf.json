@@ -25,7 +25,10 @@
   "bundle": {
     "active": true,
     "targets": ["nsis"],
-    "resources": {"../src/fonts/OFL.txt":"fonts/OFL.txt"},
+    "resources": {
+      "../LICENSE": "LICENSE.txt",
+      "../src/fonts/OFL.txt": "fonts/OFL.txt"
+    },
     "windows": {
       "webviewInstallMode": { "type": "skip" },
       "nsis": { "languages": ["SimpChinese"], "installMode": "currentUser" }

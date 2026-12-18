@@ -1,6 +1,10 @@
 {
   "name": "yunque-richman",
   "private": true,
+  "description": "云雀记账 · 个人离线记账与财务报表桌面应用",
+  "license": "MIT",
+  "repository": "github:Cohen0415/YunQue-Richman",
+  "engines": { "node": ">=24" },
   "version": "0.5.0",
   "type": "module",
   "scripts": {

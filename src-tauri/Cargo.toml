@@ -2,6 +2,10 @@
 name = "yunque"
 version = "0.5.0"
 edition = "2021"
+license = "MIT"
+repository = "https://github.com/Cohen0415/YunQue-Richman"
+description = "云雀记账 · 个人离线记账与财务报表桌面应用"
+publish = false
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }

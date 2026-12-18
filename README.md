@@ -2,8 +2,8 @@
   <img src="src-tauri/icons/icon.png" width="84" alt="云雀记账标志">
   <h1>云雀记账 · YunQue-Richman</h1>
   <p><strong>一个离线运行的个人账本，帮你看清生活成本、现金去向和净资产变化。</strong></p>
-  <p><code>v0.5.0</code>　<code>Windows x64</code>　<code>Tauri 2</code>　<code>React + TypeScript</code>　<code>Rust + SQLite</code></p>
-  <p><a href="#start">快速开始</a> · <a href="#features">重点功能</a> · <a href="#pdf">导出报表</a> · <a href="docs/sample-report.pdf">查看 PDF 样例</a> · <a href="docs/guide.md">使用手册</a></p>
+  <p><code>v0.5.0</code>　<a href="LICENSE"><code>MIT</code></a>　<code>Windows x64</code>　<code>Tauri 2</code>　<code>React + TypeScript</code>　<code>Rust + SQLite</code></p>
+  <p><a href="https://github.com/Cohen0415/YunQue-Richman/releases">下载版本</a> · <a href="#start">快速开始</a> · <a href="#features">重点功能</a> · <a href="#pdf">导出报表</a> · <a href="docs/sample-report.pdf">查看 PDF 样例</a> · <a href="docs/guide.md">使用手册</a></p>
 </div>
 
 你在 1 月一次付了 12,000 元全年保险，这个月到底花了多少？看银行卡，1 月确实少了 12,000 元；算每月生活成本，保险只占 1,000 元。
@@ -17,7 +17,15 @@
 <a id="start"></a>
 ## 快速开始
 
-**已有 Windows 安装包**：确认电脑已安装 [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)，运行 `云雀记账_0.5.0_x64-setup.exe`。使用免安装版可直接打开 `云雀记账.exe`。两种版本共用同一个本地账本，切换前先退出应用。只有源码时，请参阅[从源码启动](#development)。
+在 [GitHub Releases](https://github.com/Cohen0415/YunQue-Richman/releases) 查看 Windows x64 版本。若还没有发布附件，可直接[从源码启动](#development)。请先确认系统已安装 [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)。
+
+| 下载文件 | 使用方式 |
+| --- | --- |
+| `*-setup.exe` | 运行简体中文安装程序，为当前 Windows 用户安装 |
+| `*-portable.zip` | 完整解压后打开 `云雀记账.exe`，无需安装 |
+| `SHA256SUMS.txt` | 用 PowerShell 执行 `Get-FileHash 文件路径 -Algorithm SHA256`，与对应文件的校验值比对 |
+
+两种版本共用同一台电脑上当前用户的账本。免安装版不会把账本保存在程序旁边，换电脑时请先备份。升级前先退出旧版。
 
 1. **建立账本。** 选择起账日，填写当天开始记账前的余额。存款和欠款都填正数，留空按零计算。例如银行卡有 10,000 元、信用卡欠款 2,000 元，期初净资产就是 8,000 元。
 2. **记一笔支出。** 按 <kbd>Ctrl</kbd> + <kbd>N</kbd>，选「支出」，输入 `36.50`，选「餐饮」和付款账户，按 <kbd>Ctrl</kbd> + <kbd>S</kbd> 保存。现在可以在流水里找到它。
@@ -93,4 +101,10 @@ npm run desktop
 欢迎通过 [Issues](https://github.com/Cohen0415/YunQue-Richman/issues) 提交建议和可复现的问题。涉及金额计算时，请附虚构的日期、金额、操作步骤、期望结果和实际结果，不要上传真实账本。
 
 - [桌面界面与报表](src/) · [Rust 记账逻辑](src-tauri/src/) · [SQLite 迁移](src-tauri/migrations/) · [联合验收](tests/acceptance.mjs)
-- PDF 使用 [Noto Sans SC](src/fonts/README.md)，字体按 [SIL OFL 1.1](src/fonts/OFL.txt) 分发。仓库目前尚未指定项目代码的许可证。
+- [贡献指南](CONTRIBUTING.md) · [安全与隐私反馈](SECURITY.md) · [更新日志](CHANGELOG.md) · [发布流程](docs/releasing.md)
+
+## 许可证
+
+项目代码按 [MIT 许可证](LICENSE) 分发。使用、修改或分发时请保留版权声明和许可文本。
+
+内置的 [Noto Sans SC](src/fonts/README.md) 字体按 [SIL Open Font License 1.1](src/fonts/OFL.txt) 分发。其他第三方依赖遵循各自的许可证。
