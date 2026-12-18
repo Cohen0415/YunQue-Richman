@@ -108,7 +108,7 @@ h2 small {
 }
 .row {
   display: grid;
-  grid-template-columns: 23% 1fr 31% 32px;
+  grid-template-columns: 22% 1fr 29% 76px;
   gap: 12px;
   align-items: center;
   padding: 5px 0;
@@ -139,8 +139,15 @@ select {
 input[aria-invalid="true"] {
   border-color: #cc4531;
 }
-.row button {
-  color: #8b9995;
+.row .remove-account {
+  padding: 0 6px;
+  gap: 5px;
+}
+.remove-account svg {
+  flex-shrink: 0;
+}
+.labels span:last-child {
+  text-align: center;
 }
 aside {
   position: sticky;

@@ -133,6 +133,7 @@ function App() {
             <span>账户类型</span>
             <span>账户名称</span>
             <span>{asset ? "账户余额" : "尚欠金额"}（元）</span>
+            <span>操作</span>
           </div>
         )}
         {list.map(({ r, i }) => (
@@ -164,17 +165,22 @@ function App() {
               />
               <Button
                 type="text"
-                aria-label="移除账户"
+                className="remove-account"
+                danger
+                aria-label={"移除账户 " + (r.name || r.kind)}
                 onClick={() =>
                   modal.confirm({
                     title: "从期初清单移除" + (r.name || "此账户") + "？",
                     okText: "移除",
+                    okButtonProps: { danger: true },
+                    autoFocusButton: "cancel",
                     cancelText: "取消",
                     onOk: () => update(rows.filter((_, j) => j !== i)),
                   })
                 }
               >
                 <Trash2 size={16} />
+                移除
               </Button>
             </>
           </div>
