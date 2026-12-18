@@ -2,6 +2,7 @@
 use rusqlite::Connection;
 use std::sync::Mutex;
 use tauri::Manager;
+mod budget;
 mod daily;
 mod ledger;
 mod manage;
@@ -65,6 +66,7 @@ fn main() {
             std::fs::create_dir_all(&dir)?;
             let mut conn = Connection::open(dir.join("ledger.db"))?;
             daily::init(&mut conn, &dir)?;
+            budget::init(&conn)?;
             app.manage(Mutex::new(conn));
             Ok(())
         })
@@ -76,7 +78,8 @@ fn main() {
             manage::period_control,
             manage::backups,
             export_file,
-            audit
+            audit,
+            budget::budget
         ])
         .run(tauri::generate_context!())
         .expect("无法启动云雀记账");

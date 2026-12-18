@@ -43,6 +43,7 @@ const expense = [
 const income = ["工资", "奖金", "投资收益", "租金", "其他收入"];
 import { automatic, report, type State } from "./reports";
 import Reports from "./ReportPage";
+import Budget from "./Budget";
 import Trend from "./Trend";
 export default function Dashboard({ onEdit }: { onEdit: () => void }) {
   const [data, set] = useState<State>();
@@ -412,6 +413,14 @@ export default function Dashboard({ onEdit }: { onEdit: () => void }) {
                   </article>
                   <Trend data={data} value={total - debt} />
                 </div>
+                {month && month >= opening.date.slice(0, 7) && (
+                  <Budget
+                    key={month}
+                    month={month}
+                    data={data}
+                    categories={expense}
+                  />
+                )}
                 <section>
                   <h2>
                     <Wallet size={19} />

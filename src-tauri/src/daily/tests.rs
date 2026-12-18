@@ -253,3 +253,20 @@ fn v2_history_and_investments() -> Result<()> {
     std::fs::remove_dir(dir)?;
     Ok(())
 }
+
+#[test]
+fn monthly_limits_are_atomic_and_obey_closure() -> Result<()> {
+    let mut db = setup()?;
+    let m = "2024-02";
+    let v = std::collections::BTreeMap::from([("餐饮".into(), "10001".into())]);
+    crate::budget::apply(&mut db, m, Some(v.clone()))?;
+    let bad = std::collections::BTreeMap::from([("交通".into(), "0".into())]);
+    assert!(crate::budget::apply(&mut db, m, Some(bad)).is_err());
+    assert_eq!(crate::budget::apply(&mut db, m, None)?, v);
+    assert!(crate::budget::apply(&mut db, "2024-03", None)?.is_empty());
+    let rev = snapshot(&db)?.revision;
+    crate::manage::close(&mut db, m, rev)?;
+    assert!(crate::budget::apply(&mut db, m, Some(Default::default())).is_err());
+    assert_eq!(crate::budget::apply(&mut db, m, None)?, v);
+    Ok(())
+}

@@ -1,0 +1,40 @@
+.budget .limit {
+  margin-top: 16px;
+}
+.budget .limit div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+  color: #667c76;
+  flex-wrap: wrap;
+}
+.budget progress {
+  width: 100%;
+  height: 10px;
+}
+.budget-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px 18px;
+  margin: 18px 0;
+}
+.budget-grid label {
+  justify-content: space-between;
+}
+.budget-grid input {
+  width: 128px;
+  text-align: right;
+}
+.budget-grid label:first-child {
+  grid-column: 1/-1;
+  background: #edf7f3;
+  padding: 10px;
+  border-radius: 8px;
+}
+.budget-grid label:first-child input {
+  width: 60%;
+}
+.dash aside .budget h2 button {
+  margin-top: 0;
+}
