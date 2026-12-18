@@ -8,7 +8,13 @@ const assets = [
   "预付",
 ];
 const debts = ["信用卡", "房贷", "车贷", "其他借款", "应付款"];
-type Row = { name: string; kind: string; cents: string };
+type Row = {
+  position?: import("./positions").Position | null;
+  quote?: string;
+  name: string;
+  kind: string;
+  cents: string;
+};
 type Book = { revision: number; date: string; rows: Row[] };
 const today = new Date().toLocaleDateString("sv-SE");
 const initial: Book = {

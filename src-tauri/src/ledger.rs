@@ -8,6 +8,7 @@ pub struct Account {
     pub name: String,
     pub kind: String,
     pub cents: String,
+    pub position: Option<crate::position::Position>,
 }
 #[derive(Serialize, Deserialize, Debug)]
 pub struct Book {
@@ -32,15 +33,19 @@ pub fn read(db: &Connection) -> Result<Option<Book>> {
  JOIN accounts a ON a.id=o.account_id LEFT JOIN postings p USING(voucher_id,account_id)
  WHERE o.voucher_id=? ORDER BY o.rowid",
     )?;
-    let rows = stmt
+    let mut rows = stmt
         .query_map([revision], |r| {
             Ok(Account {
+                position: None,
                 name: r.get(0)?,
                 kind: r.get(1)?,
                 cents: r.get::<_, i64>(2)?.to_string(),
             })
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
+    if db.table_exists(None, "opening_positions")? {
+        crate::position::load(db, revision, &mut rows)?;
+    }
     Ok(Some(Book {
         revision,
         date,
@@ -119,6 +124,9 @@ pub fn save(db: &mut Connection, mut book: Book) -> Result<Book> {
             "INSERT INTO opening_accounts VALUES (?,?)",
             params![id, account],
         )?;
+        if let Some(position) = &row.position {
+            position.save(&tx, id, account, &row.kind, amount)?;
+        }
         if signed != 0 {
             tx.execute(
                 "INSERT INTO postings VALUES (?,?,?)",
@@ -167,6 +175,7 @@ mod tests {
             ("现金", "零钱", "0"),
         ]
         .map(|(kind, name, cents)| Account {
+            position: None,
             kind: kind.into(),
             name: name.into(),
             cents: cents.into(),

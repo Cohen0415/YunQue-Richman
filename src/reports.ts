@@ -1,5 +1,6 @@
 import type { Book } from "./model";
 export type Item = {
+  quantity?: string | null;
   id: number;
   mode: string;
   account: string;
@@ -14,6 +15,7 @@ export type Item = {
   lines: [string, string, string][];
 };
 export type State = {
+  holdings?: (import("./positions").Position | null)[];
   opening: Book;
   revision: number;
   balances: string[];

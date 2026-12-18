@@ -6,6 +6,7 @@ fn setup() -> Result<Connection> {
     let rows = [("银行", "10000"), ("现金", "0"), ("信用卡", "1000")]
         .into_iter()
         .map(|(k, c)| Account {
+            position: None,
             name: k.into(),
             kind: k.into(),
             cents: c.into(),
@@ -48,6 +49,7 @@ fn add(
         db,
         rev,
         Some(Input {
+            quantity: None,
             date: date.into(),
             mode: mode.into(),
             account: account.into(),
@@ -113,6 +115,7 @@ fn joint_scenario_and_close() -> Result<()> {
     b.rows[0].cents = "2000000".into();
     b.rows[2].cents = "0".into();
     b.rows.push(Account {
+        position: None,
         name: "房贷".into(),
         kind: "房贷".into(),
         cents: "10000000".into(),
@@ -137,6 +140,7 @@ fn joint_scenario_and_close() -> Result<()> {
             &mut db,
             rev,
             Some(Input {
+                quantity: None,
                 mode: mode.into(),
                 account: "银行".into(),
                 target: target.into(),
@@ -179,6 +183,7 @@ fn backup_restore_and_rounding() -> Result<()> {
         &mut db,
         rev,
         Some(Input {
+            quantity: None,
             mode: "预付分摊".into(),
             account: "银行".into(),
             target: "保险".into(),
@@ -215,6 +220,7 @@ fn v2_history_and_investments() -> Result<()> {
     let rows = [("银行", "10000"), ("投资", "500")]
         .into_iter()
         .map(|(k, c)| Account {
+            position: None,
             name: k.into(),
             kind: k.into(),
             cents: c.into(),
@@ -278,6 +284,7 @@ fn value_changes_and_reversal() -> Result<()> {
     let mut db = setup()?;
     let mut book = ledger::read(&db)?.unwrap();
     book.rows.push(Account {
+        position: None,
         name: "车辆".into(),
         kind: "实物资产".into(),
         cents: "100000".into(),
@@ -304,6 +311,52 @@ fn value_changes_and_reversal() -> Result<()> {
     assert!(change(&mut db, b.revision, None, Some(a.revision)).is_err());
     let c = change(&mut db, b.revision, None, Some(b.revision))?;
     assert_eq!(c.balances[3], "80000");
+    Ok(())
+}
+
+#[test]
+fn position_cost_and_reversal() -> Result<()> {
+    let mut db = setup()?;
+    let mut b = ledger::read(&db)?.unwrap();
+    b.rows.push(Account {
+        name: "黄金".into(),
+        kind: "投资".into(),
+        cents: "837000".into(),
+        position: Some(crate::position::Position {
+            unit: "克".into(),
+            quantity: "10000000".into(),
+            cost: "700000".into(),
+        }),
+    });
+    ledger::save(&mut db, b)?;
+    let trade = |db: &mut Connection, mode: &str, quantity: &str, cents: &str| -> Result<State> {
+        let x = serde_json::from_value(
+            serde_json::json!({"date":"2025-02-01","mode":mode,"account":"银行","target":"黄金","quantity":quantity,"cents":cents,"note":""}),
+        )?;
+        let rev = snapshot(db)?.revision;
+        change(db, rev, Some(x), None)
+    };
+    trade(&mut db, "投资买入", "500000", "40000")?;
+    let s = add(
+        &mut db,
+        "资产估值",
+        "黄金",
+        "估值变动",
+        "945000",
+        "2025-02-01",
+    )?;
+    assert_eq!(s.holdings[3].as_ref().unwrap().cost, "740000");
+    assert!(trade(&mut db, "投资赎回", "11000000", "945000").is_err());
+    assert!(trade(&mut db, "投资赎回", "3500000", "300000").is_err());
+    let s = trade(&mut db, "投资赎回", "3500000", "315000")?;
+    let p = s.holdings[3].as_ref().unwrap();
+    assert_eq!((&p.quantity[..], &p.cost[..]), ("7000000", "493333"));
+    assert_eq!(s.balances[3], "630000");
+    let full = trade(&mut db, "投资赎回", "7000000", "630000")?;
+    assert_eq!(full.holdings[3].as_ref().unwrap().cost, "0");
+    let undo = change(&mut db, full.revision, None, Some(full.revision))?;
+    assert_eq!(undo.balances, s.balances);
+    assert_eq!(undo.holdings[3].as_ref().unwrap().cost, "493333");
     Ok(())
 }
 

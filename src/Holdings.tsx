@@ -1,0 +1,169 @@
+import { Button, Switch } from "antd";
+import { ChartNoAxesCombined } from "lucide-react";
+import type { State } from "./reports";
+import { money, parse, type Row } from "./model";
+import {
+  decimal,
+  market,
+  micros,
+  pack,
+  price,
+  profit,
+  type Position,
+} from "./positions";
+import "./holdings.css";
+
+export function OpeningPosition({
+  row,
+  update,
+}: {
+  row: Row;
+  update: (patch: Partial<Row>) => void;
+}) {
+  const p = row.position;
+  const q = micros(p?.quantity ?? "") ?? 0n;
+  const value = parse(row.cents);
+  const valid = p && pack(p);
+  function change(patch: Partial<Position>, quote = row.quote) {
+    if (!p) return;
+    const position = { ...p, ...patch };
+    const qty = micros(position.quantity);
+    update({
+      position,
+      quote,
+      ...(quote ? { cents: qty === null ? "" : market(qty, quote) } : {}),
+    });
+  }
+  return (
+    <div className="opening-position">
+      <div>
+        <Switch
+          size="small"
+          aria-label={"按数量管理" + row.name}
+          checked={!!p}
+          onChange={(on) =>
+            update({
+              position: on ? { unit: "克", quantity: "", cost: "" } : undefined,
+              quote: undefined,
+            })
+          }
+        />
+        按数量管理{!p && <span>黄金、股票、基金等</span>}
+      </div>
+      {p && (
+        <>
+          <div className="position-fields">
+            <label>
+              单位
+              <select
+                value={p.unit}
+                onChange={(e) => change({ unit: e.target.value })}
+              >
+                {["克", "股", "份", "枚", "件", "盎司"].map((u) => (
+                  <option key={u}>{u}</option>
+                ))}
+              </select>
+            </label>
+            <label>
+              期初数量
+              <input
+                inputMode="decimal"
+                value={p.quantity}
+                placeholder="如 10"
+                onChange={(e) => change({ quantity: e.target.value })}
+              />
+            </label>
+            <label>
+              买入总成本（元）
+              <input
+                inputMode="decimal"
+                value={p.cost}
+                placeholder="含手续费"
+                onChange={(e) => change({ cost: e.target.value })}
+              />
+            </label>
+            <label>
+              期初单价（元）
+              <input
+                inputMode="decimal"
+                value={row.quote ?? ""}
+                placeholder={
+                  q && value !== null && row.cents
+                    ? price(value, q)
+                    : "可按余额反算"
+                }
+                onChange={(e) => change({}, e.target.value)}
+              />
+            </label>
+          </div>
+          <p>
+            {valid && value !== null && row.cents
+              ? "期初市值 " +
+                money(value) +
+                "　浮动盈亏 " +
+                profit(value, BigInt(valid.cost))
+              : "数量和单价最多 6 位小数。输入单价自动计算余额，或直接填写上方余额。"}
+          </p>
+        </>
+      )}
+    </div>
+  );
+}
+
+export function Holdings({
+  data,
+  estimate,
+}: {
+  data: State;
+  estimate: (name: string) => void;
+}) {
+  const rows = data.opening.rows.flatMap((a, i) => {
+    const p = data.holdings?.[i];
+    return p ? [{ name: a.name, p, value: BigInt(data.balances[i]) }] : [];
+  });
+  if (!rows.length) return null;
+  return (
+    <section className="holdings">
+      <h2>
+        <ChartNoAxesCombined />
+        我的持仓<small>{rows.length}</small>
+      </h2>
+      {rows.map(({ name, p, value }) => {
+        const q = BigInt(p.quantity),
+          c = BigInt(p.cost);
+        return (
+          <div key={name} className="holding">
+            <div>
+              <strong>{name}</strong>
+              <Button
+                size="small"
+                type="link"
+                disabled={!q}
+                onClick={() => estimate(name)}
+              >
+                更新单价
+              </Button>
+            </div>
+            <div>
+              持有 {decimal(q)} {p.unit}
+              <span>市值 {money(value)}</span>
+            </div>
+            <div>
+              当前单价 {price(value, q) || "—"}
+              <span>成本均价 {price(c, q) || "—"}</span>
+            </div>
+            <div>
+              总成本<span>{money(c)}</span>
+            </div>
+            <div>
+              浮动盈亏
+              <strong className={value > c ? "green" : value < c ? "red" : ""}>
+                {profit(value, c)}
+              </strong>
+            </div>
+          </div>
+        );
+      })}
+    </section>
+  );
+}

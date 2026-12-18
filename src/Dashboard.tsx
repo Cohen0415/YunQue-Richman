@@ -1,3 +1,5 @@
+import { Holdings } from "./Holdings";
+import { decimal, micros, market, price } from "./positions";
 import { ThemePicker } from "./Theme";
 import Help from "./Help";
 import { useState, useEffect } from "react";
@@ -62,6 +64,7 @@ export default function Dashboard({ onEdit }: { onEdit: () => void }) {
   const [mode, choose] = useState("");
   const [source, select] = useState("");
   const [dest, to] = useState("");
+  const [units, setUnits] = useState("");
   const [amount, fill] = useState("");
   const [date, when] = useState(today);
   const [note, write] = useState("");
@@ -79,6 +82,7 @@ export default function Dashboard({ onEdit }: { onEdit: () => void }) {
   }, []);
   function open() {
     choose("支出");
+    setUnits("");
     fill("");
     rate("");
     attribute("");
@@ -170,8 +174,32 @@ export default function Dashboard({ onEdit }: { onEdit: () => void }) {
     : options.includes(dest)
       ? dest
       : (options[0] ?? "");
+  const index = opening.rows.findIndex(
+    (r) => r.name === (valuation ? account : target),
+  );
+  const holding =
+    valuation || mode.startsWith("投资") ? data.holdings?.[index] : undefined;
+  const qty = BigInt(holding?.quantity ?? 0),
+    current = BigInt(balances[index] ?? 0);
+  const sold = mode === "投资赎回";
+  const count = micros(units);
+  const computed =
+    holding && valuation
+      ? market(qty, amount)
+      : holding && sold
+        ? qty && count
+          ? money((current * count + qty / 2n) / qty).replaceAll(",", "")
+          : ""
+        : amount;
   async function save(undo: number | null = null) {
-    const n = parse(amount);
+    const n = parse(computed);
+    if (!undo && holding) {
+      if (valuation && (!qty || micros(amount) === null))
+        return fail("请检查持仓和单价，最多六位小数");
+      if (!valuation && (!count || (sold && count > qty)))
+        return fail("请检查交易数量，最多六位小数，不能超出可赎回数量");
+      if (sold && !n) return fail("赎回市值不足一分，请检查估值和赎回数量");
+    }
     if (!undo && mode === "偿还贷款" && (parse(interest) === null || !interest))
       return fail("请输入利息金额，纯本金请填 0");
     if (
@@ -193,6 +221,7 @@ export default function Dashboard({ onEdit }: { onEdit: () => void }) {
                 account,
                 target,
                 cents: String(n),
+                quantity: holding && !valuation ? String(count) : null,
                 note: note.trim(),
                 interest: String(parse(interest) ?? 0n),
                 months: mode === "预付分摊" ? Number(months) : 0,
@@ -387,6 +416,18 @@ export default function Dashboard({ onEdit }: { onEdit: () => void }) {
                                   .length +
                                 " 期"}
                           </p>
+                          {e.quantity && (
+                            <p>
+                              {decimal(BigInt(e.quantity))}{" "}
+                              {
+                                data.holdings?.[
+                                  opening.rows.findIndex(
+                                    (a) => a.name === e.target,
+                                  )
+                                ]?.unit
+                              }
+                            </p>
+                          )}
                           {e.mode === "高级凭证" && (
                             <details>
                               <summary>查看 {e.lines.length} 条分录</summary>
@@ -477,6 +518,14 @@ export default function Dashboard({ onEdit }: { onEdit: () => void }) {
                   </article>
                   <Trend data={data} value={total - debt} />
                 </div>
+                <Holdings
+                  data={data}
+                  estimate={(name) => {
+                    open();
+                    choose("资产估值");
+                    select(name);
+                  }}
+                />
                 {month && month >= opening.date.slice(0, 7) && (
                   <Budget
                     key={month}
@@ -541,6 +590,10 @@ export default function Dashboard({ onEdit }: { onEdit: () => void }) {
                 key={m}
                 type={mode === m ? "primary" : "default"}
                 onClick={() => {
+                  if (m !== mode) {
+                    setUnits("");
+                    if (holding || m === "资产估值") fill("");
+                  }
                   choose(m);
                   rate("");
                   attribute("");
@@ -554,10 +607,19 @@ export default function Dashboard({ onEdit }: { onEdit: () => void }) {
           </div>
           <input
             id="amount"
-            aria-label="金额"
+            aria-label={holding && valuation ? "最新单价" : "金额"}
             inputMode="decimal"
-            placeholder={valuation ? "新的资产总价值" : "¥ 0.00"}
-            value={amount}
+            readOnly={!!holding && sold}
+            placeholder={
+              holding && valuation
+                ? "最新单价（元 / " + holding.unit + "）"
+                : holding && sold
+                  ? "按赎回数量计算"
+                  : valuation
+                    ? "新的资产总价值"
+                    : "¥ 0.00"
+            }
+            value={holding && sold ? computed : amount}
             onChange={(e) => fill(e.target.value)}
             required
           />
@@ -583,6 +645,7 @@ export default function Dashboard({ onEdit }: { onEdit: () => void }) {
             <select
               value={account}
               onChange={(e) => {
+                if (valuation) fill("");
                 select(e.target.value);
                 if (!category) to("");
               }}
@@ -604,7 +667,13 @@ export default function Dashboard({ onEdit }: { onEdit: () => void }) {
                   : mode.startsWith("投资")
                     ? "投资账户"
                     : "信用卡"}
-              <select value={target} onChange={(e) => to(e.target.value)}>
+              <select
+                value={target}
+                onChange={(e) => {
+                  setUnits("");
+                  to(e.target.value);
+                }}
+              >
                 {options.map((o) => (
                   <option key={o} value={o}>
                     {o} · {money(accounts.find((a) => a.name === o)!.value)}
@@ -612,6 +681,36 @@ export default function Dashboard({ onEdit }: { onEdit: () => void }) {
                 ))}
               </select>
             </label>
+          )}
+          {holding && (
+            <>
+              {!valuation && (
+                <label className="trade-input">
+                  {sold ? "赎回" : "买入"}数量（{holding.unit}）
+                  <input
+                    value={units}
+                    onChange={(e) => setUnits(e.target.value)}
+                    inputMode="decimal"
+                    required
+                    placeholder="最多六位小数"
+                  />
+                </label>
+              )}
+              <p>
+                持有 {decimal(qty)} {holding.unit} · 账面单价{" "}
+                {price(current, qty) || "—"} 元
+                {valuation && computed && parse(computed) !== null
+                  ? " · 新市值 " + money(parse(computed)!) + " 元"
+                  : ""}
+              </p>
+              <p>
+                {valuation
+                  ? "输入每" + holding.unit + "的最新价格，估值只调整净资产。"
+                  : sold
+                    ? "按账面市值比例转入收款账户。请先按成交价更新估值，已计入市值的收益不要重复记收入。"
+                    : "上方金额填本次买入总成本，含手续费。"}
+              </p>
+            </>
           )}
           {(!target || !account) && (
             <p>请先在「管理账户与期初余额」里添加所需账户。</p>
@@ -667,12 +766,12 @@ export default function Dashboard({ onEdit }: { onEdit: () => void }) {
               <p>从付款当月开始，后续每月 1 日确认，尾差计入最后一期。</p>
             </>
           )}
-          {valuation && (
+          {valuation && !holding && (
             <p>
               填写该项资产的新总价值。差额计入净资产调整，不计收支。每项资产请单独建一个账户。
             </p>
           )}
-          {mode.startsWith("投资") && (
+          {mode.startsWith("投资") && !holding && (
             <p>按本金记账，收益请另记「收入 → 投资收益」。</p>
           )}
           <label>

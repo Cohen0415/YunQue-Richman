@@ -1,3 +1,5 @@
+import { OpeningPosition } from "./Holdings";
+import { decimal, pack, micros } from "./positions";
 import { ThemeProvider, ThemePicker } from "./Theme";
 import Help from "./Help";
 import { useState, useEffect } from "react";
@@ -32,6 +34,13 @@ const fromDb = (b: Book): Book => ({
   ...b,
   rows: b.rows.map((r) => ({
     ...r,
+    position: r.position
+      ? {
+          ...r.position,
+          quantity: decimal(BigInt(r.position.quantity)),
+          cost: money(BigInt(r.position.cost)).replaceAll(",", ""),
+        }
+      : undefined,
     cents: money(BigInt(r.cents)).replaceAll(",", ""),
   })),
 });
@@ -92,11 +101,24 @@ function App() {
       return fail("请填写账户名称，且名称不能重复");
     if (rows.some((r) => parse(r.cents) === null))
       return fail("请检查金额，最多 12 位整数、2 位小数");
+    for (const r of rows) {
+      if (!r.position) continue;
+      const p = pack(r.position);
+      if (!p || !r.cents || (r.quote && micros(r.quote) === null))
+        return fail(r.name + "：请检查数量、总成本和期初市值");
+      if (BigInt(p.quantity) === 0n && (BigInt(p.cost) || parse(r.cents)))
+        return fail(r.name + "：零持仓的市值和成本须为零");
+    }
     setBusy(true);
     try {
       const book = {
         ...draft,
-        rows: rows.map((r) => ({ ...r, cents: String(parse(r.cents)) })),
+        rows: rows.map((r) => ({
+          kind: r.kind,
+          name: r.name,
+          position: r.position ? pack(r.position) : null,
+          cents: String(parse(r.cents)),
+        })),
       };
       show(await invoke<Book>("save_book", { book }));
       fail("");
@@ -142,7 +164,13 @@ function App() {
               <select
                 aria-label="账户类型"
                 value={r.kind}
-                onChange={(e) => change(i, { kind: e.target.value })}
+                onChange={(e) =>
+                  change(i, {
+                    kind: e.target.value,
+                    position: undefined,
+                    quote: undefined,
+                  })
+                }
               >
                 {types.map((t) => (
                   <option key={t}>{t}</option>
@@ -161,7 +189,9 @@ function App() {
                 inputMode="decimal"
                 placeholder="0.00"
                 value={r.cents}
-                onChange={(e) => change(i, { cents: e.target.value })}
+                onChange={(e) =>
+                  change(i, { cents: e.target.value, quote: undefined })
+                }
               />
               <Button
                 type="text"
@@ -182,6 +212,9 @@ function App() {
                 <Trash2 size={16} />
                 移除
               </Button>
+              {["投资", "实物资产"].includes(r.kind) && (
+                <OpeningPosition row={r} update={(patch) => change(i, patch)} />
+              )}
             </>
           </div>
         ))}

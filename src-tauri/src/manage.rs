@@ -81,8 +81,11 @@ pub fn backup(db: &mut Connection, dir: &Path, restore: &str) -> Result<Vec<Stri
                 old.execute_batch(include_str!("../migrations/005.sql"))?;
             }
             4 => old.execute_batch(include_str!("../migrations/005.sql"))?,
-            5 => (),
+            5 | 6 => (),
             _ => return Err("此版本的备份不支持直接恢复".into()),
+        }
+        if !old.table_exists(None, "opening_positions")? {
+            old.execute_batch(include_str!("../migrations/006.sql"))?;
         }
         crate::budget::init(&old)?;
         if old.query_row("PRAGMA integrity_check", [], |r| r.get::<_, String>(0))? != "ok"

@@ -8,6 +8,7 @@ mod daily;
 mod ledger;
 mod manage;
 mod manual;
+mod position;
 mod updates;
 use ledger::Book;
 

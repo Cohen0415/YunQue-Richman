@@ -8,7 +8,7 @@ mod tests;
 
 pub fn init(db: &mut Connection, dir: &Path) -> Result<()> {
     let version: i64 = db.query_row("PRAGMA user_version", [], |r| r.get(0))?;
-    if version > 5 {
+    if version > 6 {
         return Err("请用新版云雀打开账本".into());
     }
     db.execute_batch("PRAGMA foreign_keys=ON")?;
@@ -75,6 +75,21 @@ pub fn init(db: &mut Connection, dir: &Path) -> Result<()> {
         tx.execute_batch(include_str!("../migrations/005.sql"))?;
         tx.commit()?;
     }
+    if version < 6 {
+        if version == 5 {
+            db.backup(
+                "main",
+                dir.join(format!(
+                    "ledger-v5-{}.db",
+                    chrono::Local::now().timestamp_micros()
+                )),
+                None,
+            )?;
+        }
+        let tx = db.transaction()?;
+        tx.execute_batch(include_str!("../migrations/006.sql"))?;
+        tx.commit()?;
+    }
     Ok(())
 }
 
@@ -92,6 +107,7 @@ pub struct Input {
     pub months: u32,
     #[serde(default)]
     pub occurrence: String,
+    pub quantity: Option<String>,
 }
 #[derive(Serialize, Debug)]
 struct Entry {
@@ -110,12 +126,14 @@ pub struct State {
     pub issues: Vec<String>,
     pub revision: i64,
     balances: Vec<String>,
+    holdings: Vec<Option<crate::position::Position>>,
     entries: Vec<Entry>,
 }
 
 pub fn snapshot(db: &Connection) -> Result<State> {
     let opening = ledger::read(db)?.ok_or("请先建账")?;
     let revision = db.query_row("SELECT max(id) FROM vouchers", [], |r| r.get(0))?;
+    let mut holdings: Vec<_> = opening.rows.iter().map(|a| a.position.clone()).collect();
     let mut amounts = Vec::new();
     let mut positions = HashMap::new();
     let mut cards = HashMap::<usize, VecDeque<(String, i64)>>::new();
@@ -137,6 +155,8 @@ pub fn snapshot(db: &Connection) -> Result<State> {
     }
     let mut stmt=db.prepare("SELECT t.id,t.entry_date,t.mode,t.note,t.cents,d.name,d.kind,c.name,c.kind,t.interest,t.parent,t.category,(SELECT value FROM valuations WHERE voucher_id=t.id) FROM events t JOIN accounts d ON d.id=t.debit JOIN accounts c ON c.id=t.credit ORDER BY t.entry_date,t.id")?;
     let mut lines=db.prepare("SELECT a.name,a.kind,p.cents FROM postings p JOIN accounts a ON p.account_id=a.id WHERE p.voucher_id=? ORDER BY p.cents DESC")?;
+    let mut quantities =
+        db.prepare("SELECT quantity,unit FROM trade_quantities WHERE voucher_id=?")?;
     let mut rows = stmt.query([])?;
     let mut entries = Vec::new();
     let today = chrono::Local::now().date_naive().to_string();
@@ -150,6 +170,16 @@ pub fn snapshot(db: &Connection) -> Result<State> {
         let (d, dk, c, _ck): (String, String, String, String) =
             (r.get(5)?, r.get(6)?, r.get(7)?, r.get(8)?);
         let interest: i64 = r.get(9)?;
+        use rusqlite::OptionalExtension;
+        let trade = if matches!(mode.as_str(), "投资买入" | "投资赎回") {
+            quantities
+                .query_row([r.get::<_, i64>(0)?], |t| {
+                    Ok((t.get::<_, i64>(0)?.to_string(), t.get::<_, String>(1)?))
+                })
+                .optional()?
+        } else {
+            None
+        };
         let mut allocation = vec![];
         let details = lines
             .query_map([r.get::<_, i64>(0)?], |line| {
@@ -196,6 +226,11 @@ pub fn snapshot(db: &Connection) -> Result<State> {
                 if date > today {
                     continue;
                 }
+                if let Some(Some(position)) = holdings.get_mut(i) {
+                    position.apply(&mode, trade.as_ref(), amounts[i], delta)?;
+                } else if kind == "投资" && trade.is_some() {
+                    return Err("存在已记录数量的交易，请保留期初持仓设置".into());
+                }
                 amounts[i] = amounts[i].checked_add(delta).ok_or("余额超限")?;
                 if mode == "资产估值" && amounts[i] != r.get::<_, i64>(12)? {
                     return Err("此更改会影响后续估值，请先按日期从后往前撤销估值".into());
@@ -224,6 +259,7 @@ pub fn snapshot(db: &Connection) -> Result<State> {
                 interest: interest.to_string(),
                 months: 0,
                 occurrence: String::new(),
+                quantity: trade.map(|t| t.0),
             },
             allocation,
             parent: r.get(10)?,
@@ -249,6 +285,7 @@ pub fn snapshot(db: &Connection) -> Result<State> {
         issues,
         opening,
         revision,
+        holdings,
         balances: amounts.iter().map(i64::to_string).collect(),
         entries,
     })
@@ -268,6 +305,30 @@ pub fn change(
     let (id, log, action) = match (input, undo) {
         (Some(x), None) => {
             let id = record(&tx, &current, &x)?;
+            if matches!(x.mode.as_str(), "投资买入" | "投资赎回") {
+                let i = current
+                    .opening
+                    .rows
+                    .iter()
+                    .position(|a| a.name == x.target)
+                    .ok_or("投资账户不存在")?;
+                if let Some(position) = &current.holdings[i] {
+                    let quantity = x
+                        .quantity
+                        .as_ref()
+                        .ok_or("请填写交易数量")?
+                        .parse::<i64>()?;
+                    if quantity <= 0 {
+                        return Err("交易数量必须大于零".into());
+                    }
+                    tx.execute(
+                        "INSERT INTO trade_quantities VALUES(?,?,?)",
+                        params![id, quantity, position.unit],
+                    )?;
+                } else if x.quantity.is_some() {
+                    return Err("请先启用持仓".into());
+                }
+            }
             (id, serde_json::to_string(&x)?, "新增流水")
         }
         (None, Some(old)) => {
