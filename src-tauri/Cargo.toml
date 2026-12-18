@@ -1,0 +1,20 @@
+[package]
+name = "yunque"
+version = "0.3.0"
+edition = "2021"
+
+[build-dependencies]
+tauri-build = "2"
+
+[dependencies]
+tauri = "2"
+rusqlite = { version = "0.37", features = ["bundled","backup"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+chrono = "0.4"
+
+[profile.dev]
+debug = 0
+
+[features]
+custom-protocol = ["tauri/custom-protocol"]

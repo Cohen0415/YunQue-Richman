@@ -1,0 +1,98 @@
+.report-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 30%;
+  gap: 20px;
+}
+.report-page aside {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.report-page aside select {
+  width: 100%;
+  margin-top: 16px;
+}
+.report-page section p {
+  line-height: 1.65;
+}
+.tools,
+.modes {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.modes button {
+  flex: 1 0 95px;
+}
+.tabs {
+  margin: 16px 0 24px;
+}
+.actions {
+  margin-top: 18px;
+}
+.verified {
+  color: #187357;
+}
+.scroll {
+  overflow: auto;
+  margin-top: 14px;
+}
+table {
+  border-collapse: collapse;
+  width: 100%;
+  text-align: right;
+  white-space: nowrap;
+}
+th,
+td {
+  padding: 12px 10px;
+  border-bottom: 1px solid #e5eeeb;
+}
+th {
+  font-weight: 500;
+  color: #6c817b;
+  font-size: 13px;
+}
+td:first-child,
+th:first-child {
+  text-align: left;
+}
+.subtotal {
+  background: #f1f7f4;
+  font-weight: 600;
+}
+tbody tr:hover {
+  background: #e5f2ef;
+  cursor: pointer;
+}
+[role="status"] {
+  color: #136b57;
+}
+@media print {
+  header,
+  .intro,
+  .tools,
+  .plans,
+  aside,
+  .ant-modal-root {
+    display: none !important;
+  }
+  .report-page {
+    display: block;
+  }
+  .scroll {
+    overflow: visible;
+  }
+  .dash {
+    width: 100%;
+  }
+  table {
+    font-size: 11px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  section {
+    border: none;
+    padding: 0;
+    overflow: visible;
+  }
+}

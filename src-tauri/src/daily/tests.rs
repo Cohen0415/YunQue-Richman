@@ -1,0 +1,255 @@
+use super::*;
+use ledger::Account;
+fn setup() -> Result<Connection> {
+    let mut db = Connection::open_in_memory()?;
+    db.execute_batch(ledger::SCHEMA)?;
+    let rows = [("银行", "10000"), ("现金", "0"), ("信用卡", "1000")]
+        .into_iter()
+        .map(|(k, c)| Account {
+            name: k.into(),
+            kind: k.into(),
+            cents: c.into(),
+        })
+        .collect();
+    ledger::save(
+        &mut db,
+        Book {
+            date: "2024-01-01".into(),
+            revision: 0,
+            rows,
+        },
+    )?;
+    let dir = std::env::temp_dir().join(format!(
+        "yunque-test-{}",
+        chrono::Utc::now().timestamp_nanos_opt().unwrap()
+    ));
+    std::fs::create_dir(&dir)?;
+    init(&mut db, &dir)?;
+    let file = std::fs::read_dir(&dir)?.next().unwrap()?.path();
+    let original = Connection::open(&file)?;
+    assert_eq!(ledger::read(&original)?.unwrap().rows.len(), 3);
+    drop(original);
+    std::fs::remove_file(file)?;
+    std::fs::remove_dir(dir)?;
+    Ok(db)
+}
+fn add(
+    db: &mut Connection,
+    mode: &str,
+    account: &str,
+    target: &str,
+    cents: &str,
+    date: &str,
+) -> Result<State> {
+    let rev = snapshot(db)?.revision;
+    change(
+        db,
+        rev,
+        Some(Input {
+            date: date.into(),
+            mode: mode.into(),
+            account: account.into(),
+            target: target.into(),
+            cents: cents.into(),
+            note: String::new(),
+            interest: "0".into(),
+            months: 0,
+            occurrence: String::new(),
+        }),
+        None,
+    )
+}
+#[test]
+fn migration_and_credit() -> Result<()> {
+    let mut db = setup()?;
+    let first = add(&mut db, "支出", "信用卡", "餐饮", "3000", "2024-12-01")?;
+    add(&mut db, "支出", "信用卡", "交通", "2000", "2024-12-03")?;
+    let s = add(
+        &mut db,
+        "信用卡还款",
+        "银行",
+        "信用卡",
+        "4500",
+        "2025-01-02",
+    )?;
+    assert_eq!(s.balances, ["5500", "0", "1500", "0", "0"]);
+    assert_eq!(s.entries[0].allocation[2], ("交通".into(), "500".into()));
+    assert!(change(&mut db, s.revision, None, Some(first.revision)).is_err());
+    assert!(add(
+        &mut db,
+        "信用卡还款",
+        "银行",
+        "信用卡",
+        "1501",
+        "2025-01-03"
+    )
+    .is_err());
+    let back = change(&mut db, s.revision, None, Some(s.revision))?;
+    assert_eq!(back.balances, ["10000", "0", "6000", "0", "0"]);
+    Ok(())
+}
+#[test]
+fn transfer_and_guard() -> Result<()> {
+    let mut db = setup()?;
+    let date = "2024-02-29";
+    add(&mut db, "收入", "银行", "工资", "125", "2024-02-28")?;
+    add(&mut db, "转账", "银行", "现金", "300", date)?;
+    let s = add(&mut db, "支出", "现金", "餐饮", "120", date)?;
+    assert_eq!(s.balances, ["9825", "180", "1000", "0", "0"]);
+    assert!(add(&mut db, "转账", "现金", "现金", "1", date).is_err());
+    let mut opening = s.opening;
+    opening.rows.remove(0);
+    assert!(ledger::save(&mut db, opening).is_err());
+    assert_eq!(snapshot(&db)?.balances, s.balances);
+    Ok(())
+}
+
+#[test]
+fn joint_scenario_and_close() -> Result<()> {
+    let mut db = setup()?;
+    let mut b = ledger::read(&db)?.unwrap();
+    b.rows[0].cents = "2000000".into();
+    b.rows[2].cents = "0".into();
+    b.rows.push(Account {
+        name: "房贷".into(),
+        kind: "房贷".into(),
+        cents: "10000000".into(),
+    });
+    ledger::save(&mut db, b)?;
+    add(&mut db, "支出", "信用卡", "餐饮", "300000", "2024-12-10")?;
+    add(
+        &mut db,
+        "信用卡还款",
+        "银行",
+        "信用卡",
+        "300000",
+        "2025-01-06",
+    )?;
+    for (mode, target, cents) in [
+        ("预付分摊", "保险", "1200000"),
+        ("跨期收入", "工资", "800000"),
+        ("偿还贷款", "房贷", "500000"),
+    ] {
+        let rev = snapshot(&db)?.revision;
+        change(
+            &mut db,
+            rev,
+            Some(Input {
+                mode: mode.into(),
+                account: "银行".into(),
+                target: target.into(),
+                cents: cents.into(),
+                date: "2025-01-05".into(),
+                interest: "180000".into(),
+                months: 12,
+                occurrence: "2024-12-31".into(),
+                note: String::new(),
+            }),
+            None,
+        )?;
+    }
+    let s = snapshot(&db)?;
+    assert_eq!(s.balances, ["800000", "0", "0", "9680000", "0", "0"]);
+    let expense:i64=db.query_row("SELECT sum(p.cents) FROM postings p JOIN accounts a ON a.id=p.account_id JOIN vouchers v ON v.id=p.voucher_id WHERE a.kind='支出' AND v.entry_date LIKE '2025-01-%'",[],|r|r.get(0))?;
+    assert_eq!(expense, 280000);
+    if let Ok(path) = std::env::var("YUNQUE_TEST_FIXTURE") {
+        std::fs::write(path, serde_json::to_vec(&s)?)?;
+    }
+    crate::manage::close(&mut db, "2024-12", s.revision)?;
+    assert!(add(&mut db, "支出", "现金", "餐饮", "1", "2024-12-01").is_err());
+    let salary = s
+        .entries
+        .iter()
+        .find(|e| e.input.mode == "跨期收入")
+        .unwrap()
+        .id;
+    assert!(change(&mut db, s.revision, None, Some(salary)).is_err());
+    crate::manage::close(&mut db, "", s.revision)?;
+    let after = change(&mut db, s.revision, None, Some(salary))?;
+    assert_eq!(after.balances[0], "0");
+    Ok(())
+}
+#[test]
+fn backup_restore_and_rounding() -> Result<()> {
+    let mut db = setup()?;
+    let rev = snapshot(&db)?.revision;
+    let s = change(
+        &mut db,
+        rev,
+        Some(Input {
+            mode: "预付分摊".into(),
+            account: "银行".into(),
+            target: "保险".into(),
+            cents: "100".into(),
+            date: "2024-12-31".into(),
+            interest: "0".into(),
+            months: 3,
+            occurrence: String::new(),
+            note: String::new(),
+        }),
+        None,
+    )?;
+    assert_eq!(s.entries[0].input.cents, "34");
+    let dir = std::env::temp_dir().join(format!(
+        "yunque-restore-{}",
+        chrono::Utc::now().timestamp_micros()
+    ));
+    let files = crate::manage::backup(&mut db, &dir, "create")?;
+    add(&mut db, "支出", "现金", "餐饮", "20", "2025-01-01")?;
+    let files2 = crate::manage::backup(&mut db, &dir, &files[1])?;
+    assert_eq!(files2.len(), 3);
+    assert_eq!(snapshot(&db)?.balances, s.balances);
+    for f in &files2[1..] {
+        std::fs::remove_file(dir.join(f))?;
+    }
+    std::fs::remove_dir(dir)?;
+    Ok(())
+}
+
+#[test]
+fn v2_history_and_investments() -> Result<()> {
+    let mut db = Connection::open_in_memory()?;
+    db.execute_batch(ledger::SCHEMA)?;
+    let rows = [("银行", "10000"), ("投资", "500")]
+        .into_iter()
+        .map(|(k, c)| Account {
+            name: k.into(),
+            kind: k.into(),
+            cents: c.into(),
+        })
+        .collect();
+    ledger::save(
+        &mut db,
+        Book {
+            date: "2024-01-01".into(),
+            revision: 0,
+            rows,
+        },
+    )?;
+    db.execute_batch("PRAGMA foreign_keys=OFF;")?;
+    db.execute_batch(include_str!("../../migrations/002.sql"))?;
+    db.execute_batch(
+        "INSERT INTO accounts(name,kind) VALUES ('餐饮','支出');
+ INSERT INTO vouchers(entry_date,kind) VALUES ('2024-01-02','DAILY');
+ INSERT INTO postings VALUES(2,3,50),(2,1,-50);
+ INSERT INTO transactions VALUES(2,'支出','早餐');",
+    )?;
+    let dir = std::env::temp_dir().join(format!(
+        "yunque-v2-{}",
+        chrono::Utc::now().timestamp_micros()
+    ));
+    std::fs::create_dir(&dir)?;
+    init(&mut db, &dir)?;
+    let s = snapshot(&db)?;
+    assert_eq!(s.balances[0], "9950");
+    assert_eq!(s.entries[0].input.note, "早餐");
+    let date = "2024-01-03";
+    add(&mut db, "投资买入", "银行", "投资", "1000", date)?;
+    assert!(add(&mut db, "投资赎回", "银行", "投资", "1501", date).is_err());
+    let end = add(&mut db, "投资赎回", "银行", "投资", "1500", date)?;
+    assert_eq!(end.balances[0], "10450");
+    let file = std::fs::read_dir(&dir)?.next().unwrap()?.path();
+    std::fs::remove_file(file)?;
+    std::fs::remove_dir(dir)?;
+    Ok(())
+}

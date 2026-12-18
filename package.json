@@ -1,0 +1,28 @@
+{
+  "name": "yunque-richman",
+  "private": true,
+  "version": "0.3.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 1420 --strictPort",
+    "build": "tsc --noEmit && vite build",
+    "tauri": "tauri",
+    "desktop": "tauri dev",
+    "test": "node tests/acceptance.mjs"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2",
+    "antd": "^5",
+    "fflate": "^0.8.4",
+    "lucide-react": "^0.550.0",
+    "react": "^19",
+    "react-dom": "^19"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "typescript": "^5.9",
+    "vite": "^6.4.6"
+  }
+}

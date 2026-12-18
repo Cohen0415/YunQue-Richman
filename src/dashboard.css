@@ -1,0 +1,152 @@
+.basis {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 13px;
+  color: #647c75;
+}
+.trend {
+  padding: 0 24px 18px;
+}
+.trend div {
+  display: flex;
+  justify-content: space-between;
+  color: #657c73;
+  font-size: 13px;
+}
+.trend svg {
+  margin: 8px 0;
+}
+.dash .layout {
+  grid-template-columns: minmax(0, 1fr) 32%;
+}
+.dash aside {
+  position: static;
+}
+.dash kbd {
+  font-size: 12px;
+  color: #bfe4d8;
+}
+.history h2 input {
+  margin-left: auto;
+  font-size: 14px;
+  font-weight: 400;
+}
+.history h2 button {
+  margin-left: 0;
+}
+.metrics,
+.filters,
+.line,
+.balance,
+.modes,
+.categories {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.metrics {
+  background: #f3f8f6;
+  padding: 18px;
+  border-radius: 12px;
+  margin: 22px 0;
+  color: #627871;
+  font-size: 13px;
+}
+.metrics div {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.metrics strong {
+  display: block;
+  font-size: 21px;
+  margin-top: 6px;
+}
+.green {
+  color: #137358;
+}
+.red {
+  color: #bf4e3c;
+}
+.filters {
+  margin-bottom: 12px;
+}
+.filters span {
+  margin-left: auto;
+  font-size: 12px;
+  color: #738681;
+}
+.filters select {
+  max-width: 32%;
+}
+.line {
+  border-top: 1px solid #edf1f0;
+  padding: 15px 0;
+}
+.line p {
+  font-size: 12px;
+  margin-top: 4px;
+}
+.line button {
+  color: #80918a;
+}
+.symbol {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  background: #eef2fa;
+  color: #506895;
+}
+.s0 {
+  background: #fff1ec;
+  color: #bc5143;
+}
+.s1 {
+  background: #e5f6ee;
+  color: #187357;
+}
+.detail {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.balance {
+  justify-content: space-between;
+  padding: 8px 0;
+  overflow-wrap: anywhere;
+}
+.balance strong {
+  white-space: nowrap;
+}
+.dash aside section button {
+  margin-top: 18px;
+}
+#entry {
+  display: grid;
+  gap: 17px;
+  padding-top: 14px;
+}
+.modes button {
+  flex: 1;
+}
+.categories {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+#entry label {
+  display: grid;
+  grid-template-columns: 70px minmax(0, 1fr);
+}
+#amount {
+  height: 60px;
+  font-size: 28px;
+  font-weight: bold;
+  text-align: right;
+  background: #f3f8f6;
+}
+#entry p {
+  margin: 0;
+  font-size: 13px;
+}
