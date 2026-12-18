@@ -2,12 +2,25 @@
   <img src="src-tauri/icons/icon.png" width="68" alt="云雀记账">
   <h1>云雀记账 · YunQue-Richman</h1>
   <p>记收支、管预算、看净资产，一键导出财务报表。无需注册，数据只存在本机。</p>
+</div>
+
+## 为什么要记账？
+
+> **每个人都应该拥有自己的资产负债表。**
+
+一个人的财务状况，不在于他赚了多少钱，而在于他留下了多少钱，以及这些钱为他创造了多少财富。
+
+财务报表就像一份个人财务体检报告。透过报表上的数字，我们可以发现自己的财务问题，了解资产与负债的关系，看清现金流的方向。
+
+**记账的目的，是通过数字发现问题，通过管理改善财务状况，逐步实现财务自由。**
+
+## 快速使用
+
+<div align="center">
   <a href="https://github.com/Cohen0415/YunQue-Richman/releases/latest/download/YunQue-Richman-windows-x64-setup.exe"><img src="docs/images/download-windows.svg" width="316" alt="下载 Windows 64 位安装包（推荐）"></a>
   <p>Windows 64 位　·　简体中文　·　免费开源</p>
   <p><a href="https://github.com/Cohen0415/YunQue-Richman/releases/latest/download/YunQue-Richman-windows-x64-portable.zip">下载免安装版 ZIP</a>　·　<a href="#development">从源码启动</a>　·　<a href="docs/guide.md">使用手册</a>　·　<a href="docs/sample-report.pdf">查看报表样例</a></p>
 </div>
-
-## 开始记账
 
 1. **安装并打开。** [下载安装包](https://github.com/Cohen0415/YunQue-Richman/releases/latest/download/YunQue-Richman-windows-x64-setup.exe)，双击运行，按提示完成安装，打开「云雀记账」。
 2. **填入起始余额。** 选择今天，填入银行卡、微信等账户余额。信用卡欠款也填正数，不用的账户留空，点击「确认建账」。
@@ -15,11 +28,11 @@
 
 免安装版解压后直接打开 `云雀记账.exe`。两种版本共用本机账本。系统提示缺少 WebView2 时，安装 [Microsoft WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) 后重新打开。
 
-![日常记账页面：左侧是月度收支与流水，右侧是净资产趋势和分类预算](docs/images/dashboard.png)
-
 **常用快捷键**　<kbd>Ctrl</kbd> + <kbd>N</kbd> 新建记账　·　<kbd>Ctrl</kbd> + <kbd>S</kbd> 保存
 
-## 重点功能
+## 核心功能介绍
+
+![日常记账页面：左侧是月度收支与流水，右侧是净资产趋势和分类预算](docs/images/dashboard.png)
 
 年付保险 12,000 元，1 月付清。选「预付分摊」记一次，按实际收付看，1 月支出 12,000 元；按归属月看，每月生活成本增加 1,000 元。两种口径共用一本账。
 
@@ -35,7 +48,13 @@
 | 更新住房、车辆或基金市值 | 资产估值 | 输入最新总价值，差额调整净资产，不计入日常收支 |
 | 一张小票有多个分类 | 高级凭证 | 可在同一笔交易里拆分收支和付款账户，保存前校验借贷平衡 |
 
-### 四张表，回答四个问题
+### 数据与备份
+
+账本位于 `%APPDATA%\cn.yunque.richman\ledger.db`。在「报表与账本 → 账本备份」点击「立即备份」，可生成独立的 SQLite 副本。恢复前会检查备份，并自动保存一份当前账本。建议定期将副本复制到另一块磁盘。
+
+启动密码用于限制应用访问，**不会加密数据库、备份或导出的文件**。需要迁移、反结账或更正交易时，请参阅[详细使用手册](docs/guide.md)。
+
+## 财务报表介绍
 
 ![财务报表页面：按归属月查看收支结余，与上月对比，并导出 PDF、CSV 或 Excel](docs/images/reports.png)
 
@@ -47,7 +66,7 @@
 | 结余调节表 | 为什么账面有结余，手头却没钱？ | 从权责结余逐项调节到实际收付结余，再核对现金净变动 |
 
 <a id="pdf"></a>
-## 导出报表
+### 导出报表
 
 在 **报表与账本** 选择月份或年份。若需切换收支口径，先进入「收支结余表」选择「按归属月」或「按实际收付」，再使用表格下方的按钮：
 
@@ -59,14 +78,10 @@
 
 **[查看四页样例 PDF](docs/sample-report.pdf)** · 示例中 12 月收入 14,286.00 元，支出 5,002.60 元，结余 9,283.40 元，可以对照截图核算。
 
-## 数据与备份
-
-账本位于 `%APPDATA%\cn.yunque.richman\ledger.db`。在「报表与账本 → 账本备份」点击「立即备份」，可生成独立的 SQLite 副本。恢复前会检查备份，并自动保存一份当前账本。建议定期将副本复制到另一块磁盘。
-
-启动密码用于限制应用访问，**不会加密数据库、备份或导出的文件**。需要迁移、反结账或更正交易时，请参阅[详细使用手册](docs/guide.md)。
+## 开源及开发文档
 
 <a id="development"></a>
-## 从源码启动
+### 从源码启动
 
 只想记账？[直接下载 Windows 安装包](https://github.com/Cohen0415/YunQue-Richman/releases/latest/download/YunQue-Richman-windows-x64-setup.exe) 即可。以下步骤适合希望本地编译或修改代码的用户。
 
@@ -90,14 +105,14 @@ npm run desktop
 
 [历史版本与校验文件](https://github.com/Cohen0415/YunQue-Richman/releases) · [更新日志](CHANGELOG.md)
 
-## 参与项目
+### 参与项目
 
 欢迎通过 [Issues](https://github.com/Cohen0415/YunQue-Richman/issues) 提交建议和可复现的问题。涉及金额计算时，请附虚构的日期、金额、操作步骤、期望结果和实际结果，不要上传真实账本。
 
 - [桌面界面与报表](src/) · [Rust 记账逻辑](src-tauri/src/) · [SQLite 迁移](src-tauri/migrations/) · [联合验收](tests/acceptance.mjs)
 - [贡献指南](CONTRIBUTING.md) · [安全与隐私反馈](SECURITY.md) · [发布流程](docs/releasing.md)
 
-## 许可证
+### 许可证
 
 项目代码按 [MIT 许可证](LICENSE) 分发。使用、修改或分发时请保留版权声明和许可文本。
 
