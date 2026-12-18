@@ -1,6 +1,7 @@
 #![cfg_attr(feature = "custom-protocol", windows_subsystem = "windows")]
 use rusqlite::Connection;
-use std::sync::Mutex;
+mod access;
+use access::Db;
 use tauri::Manager;
 mod budget;
 mod daily;
@@ -8,20 +9,19 @@ mod ledger;
 mod manage;
 use ledger::Book;
 
-type Db = Mutex<Connection>;
 #[tauri::command]
 fn load_book(db: tauri::State<Db>) -> Result<Option<Book>, String> {
-    let conn = db.lock().map_err(|_| "数据库锁定")?;
+    let conn = db.lock()?;
     ledger::read(&conn).map_err(|e| e.to_string())
 }
 #[tauri::command]
 fn save_book(db: tauri::State<Db>, book: Book) -> Result<Book, String> {
-    let mut conn = db.lock().map_err(|_| "数据库锁定")?;
+    let mut conn = db.lock()?;
     ledger::save(&mut conn, book).map_err(|e| e.to_string())
 }
 #[tauri::command]
 fn activity(db: tauri::State<Db>) -> Result<daily::State, String> {
-    let conn = db.lock().map_err(|_| "数据库锁定")?;
+    let conn = db.lock()?;
     daily::snapshot(&conn).map_err(|e| e.to_string())
 }
 #[tauri::command]
@@ -31,11 +31,17 @@ fn change_activity(
     input: Option<daily::Input>,
     undo: Option<i64>,
 ) -> Result<daily::State, String> {
-    let mut conn = db.lock().map_err(|_| "数据库锁定")?;
+    let mut conn = db.lock()?;
     daily::change(&mut conn, revision, input, undo).map_err(|e| e.to_string())
 }
 #[tauri::command]
-fn export_file(app: tauri::AppHandle, ext: String, bytes: Vec<u8>) -> Result<String, String> {
+fn export_file(
+    db: tauri::State<Db>,
+    app: tauri::AppHandle,
+    ext: String,
+    bytes: Vec<u8>,
+) -> Result<String, String> {
+    let _guard = db.lock()?;
     if !matches!(ext.as_str(), "xlsx" | "csv") {
         return Err("不支持此格式".into());
     }
@@ -51,7 +57,7 @@ fn export_file(app: tauri::AppHandle, ext: String, bytes: Vec<u8>) -> Result<Str
 }
 #[tauri::command]
 fn audit(db: tauri::State<Db>) -> Result<Vec<(String, String, i64, String)>, String> {
-    let conn = db.lock().map_err(|_| "数据库锁定")?;
+    let conn = db.lock()?;
     let mut stmt=conn.prepare("SELECT datetime(created_at,'localtime'),action,voucher_id,CASE WHEN action IN ('结账','反结账','备份','恢复') THEN snapshot ELSE '' END FROM audit_logs ORDER BY id DESC LIMIT 200").map_err(|e|e.to_string())?;
     let rows = stmt
         .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))
@@ -67,7 +73,10 @@ fn main() {
             let mut conn = Connection::open(dir.join("ledger.db"))?;
             daily::init(&mut conn, &dir)?;
             budget::init(&conn)?;
-            app.manage(Mutex::new(conn));
+            app.manage(Db::new(
+                conn,
+                Connection::open(dir.join("preferences.db"))?,
+            )?);
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -79,7 +88,8 @@ fn main() {
             manage::backups,
             export_file,
             audit,
-            budget::budget
+            budget::budget,
+            access::protection
         ])
         .run(tauri::generate_context!())
         .expect("无法启动云雀记账");

@@ -44,6 +44,7 @@ const expense = [
 const income = ["工资", "奖金", "投资收益", "租金", "其他收入"];
 import { automatic, report, type State } from "./reports";
 import Reports from "./ReportPage";
+import { LockButtons } from "./Protection";
 import Budget from "./Budget";
 import Trend from "./Trend";
 export default function Dashboard({ onEdit }: { onEdit: () => void }) {
@@ -225,6 +226,7 @@ export default function Dashboard({ onEdit }: { onEdit: () => void }) {
             <ShieldCheck size={16} />
             本地离线
           </small>
+          <LockButtons />
         </div>
       </header>
       <main className="dash">

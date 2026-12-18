@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import "./style.css";
 import bird from "../src-tauri/icons/icon.png";
+import Protection from "./Protection";
 import Dashboard from "./Dashboard";
 
 import {
@@ -277,6 +278,8 @@ createRoot(document.getElementById("root")!).render(
       },
     }}
   >
-    <App />
+    <Protection>
+      <App />
+    </Protection>
   </ConfigProvider>,
 );

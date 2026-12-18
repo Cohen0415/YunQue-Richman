@@ -58,6 +58,6 @@ pub fn budget(
     month: String,
     values: Option<Limits>,
 ) -> std::result::Result<Limits, String> {
-    let mut conn = db.lock().map_err(|_| "数据库锁定")?;
+    let mut conn = db.lock()?;
     apply(&mut conn, &month, values).map_err(|e| e.to_string())
 }

@@ -48,7 +48,7 @@ pub fn period_control(
     through: String,
     revision: i64,
 ) -> std::result::Result<daily::State, String> {
-    let mut conn = db.lock().map_err(|_| "数据库锁定")?;
+    let mut conn = db.lock()?;
     close(&mut conn, &through, revision).map_err(|e| e.to_string())
 }
 pub fn backup(db: &mut Connection, dir: &Path, restore: &str) -> Result<Vec<String>> {
@@ -119,6 +119,6 @@ pub fn backups(
         .app_data_dir()
         .map_err(|e| e.to_string())?
         .join("backups");
-    let mut conn = db.lock().map_err(|_| "数据库锁定")?;
+    let mut conn = db.lock()?;
     backup(&mut conn, &dir, &restore).map_err(|e| e.to_string())
 }
