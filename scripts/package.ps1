@@ -4,9 +4,16 @@ $root = Split-Path -Parent $PSScriptRoot
 $version = (Get-Content -LiteralPath "$root/package.json" -Raw | ConvertFrom-Json).version
 $build = "$root/src-tauri/target/release"
 $dest = "$root/release"
-$base = "YunQue-Richman-$version-windows-x64"
+$base = "YunQue-Richman-windows-x64"
 $installer = "$dest/$base-setup.exe"
 $portable = "$dest/$base-portable.zip"
+$readme = Get-Content -LiteralPath "$root/README.md" -Raw
+foreach ($asset in @($installer, $portable)) {
+  $name = Split-Path -Leaf $asset
+  if (!$readme.Contains("/releases/latest/download/$name")) {
+    throw "README 中缺少对应的下载链接：$name"
+  }
+}
 New-Item -ItemType Directory -Path $dest -Force | Out-Null
 Copy-Item -LiteralPath "$build/bundle/nsis/云雀记账_${version}_x64-setup.exe" -Destination $installer
 $stream = [IO.File]::Create($portable)

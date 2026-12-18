@@ -42,7 +42,10 @@ jobs:
         if: github.ref_type == 'tag' && github.event_name == 'push'
         with:
           name: windows-x64
-          path: release/*
+          path: |
+            release/YunQue-Richman-windows-x64-setup.exe
+            release/YunQue-Richman-windows-x64-portable.zip
+            release/SHA256SUMS.txt
           if-no-files-found: error
 
   draft:
@@ -63,4 +66,4 @@ jobs:
         run: |
           gh release create "$GITHUB_REF_NAME" release/* --verify-tag --draft \
             --title "云雀记账 $GITHUB_REF_NAME" \
-            --notes "Windows x64 · 安装程序或免安装 ZIP 二选一。需安装 WebView2 Runtime。升级前请备份账本。详见 [更新日志](https://github.com/$GH_REPO/blob/$GITHUB_REF_NAME/CHANGELOG.md)。"
+            --notes "推荐 [下载 Windows 64 位安装包](https://github.com/$GH_REPO/releases/download/$GITHUB_REF_NAME/YunQue-Richman-windows-x64-setup.exe)，双击安装后打开云雀记账。也可 [下载免安装版](https://github.com/$GH_REPO/releases/download/$GITHUB_REF_NAME/YunQue-Richman-windows-x64-portable.zip)，解压后运行云雀记账.exe。升级前请备份账本。[更新日志](https://github.com/$GH_REPO/blob/$GITHUB_REF_NAME/CHANGELOG.md)"
