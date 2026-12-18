@@ -1,4 +1,4 @@
-#![cfg_attr(feature = "custom-protocol", windows_subsystem = "windows")]
+#![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
 use rusqlite::Connection;
 mod access;
 use access::Db;
