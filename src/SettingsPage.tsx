@@ -1,3 +1,4 @@
+import Choice from "./Choice";
 import WorkspaceNav from "./WorkspaceNav";
 import bird from "../src-tauri/icons/icon.png";
 import Transfer from "./Transfer";
@@ -117,20 +118,20 @@ export default function SettingsPage({ data }: { data: State }) {
               <>
                 <h3>恢复备份</h3>
                 <div className="preference restore-row">
-                  <select
+                  <Choice
                     aria-label="选择备份"
                     value={filename}
-                    onChange={(e) => pick(e.target.value)}
-                  >
-                    {files.slice(1).map((f) => (
-                      <option key={f} value={f}>
-                        {f.replace(
+                    onChange={(value) => pick(value)}
+                    options={files
+                      .slice(1)
+                      .map((f) => ({
+                        value: f,
+                        label: f.replace(
                           /^yunque-(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})-(\d+)\.db$/,
                           "$1-$2-$3  $4:$5:$6",
-                        )}
-                      </option>
-                    ))}
-                  </select>
+                        ),
+                      }))}
+                  />
                   <Button
                     disabled={busy}
                     onClick={() =>

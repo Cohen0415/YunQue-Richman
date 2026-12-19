@@ -1,3 +1,4 @@
+import Choice, { choices } from "./Choice";
 import { useState } from "react";
 import { Button, Modal, Checkbox } from "antd";
 import { invoke } from "@tauri-apps/api/core";
@@ -83,7 +84,7 @@ export default function Reconcile({
     >
       <div className="check-panel">
         <div className="tools">
-          <select
+          <Choice
             aria-label="对账账户"
             disabled={
               busy ||
@@ -91,19 +92,16 @@ export default function Reconcile({
               [...checked].some((id) => !previous.has(id))
             }
             value={account}
-            onChange={(e) => {
-              const name = e.target.value;
+            onChange={(value) => {
+              const name = value;
               select(name);
               tick(new Set(data.checks?.[name]?.checked));
               fill("");
               fail("");
               hide(false);
             }}
-          >
-            {data.opening.rows.map((a) => (
-              <option key={a.name}>{a.name}</option>
-            ))}
-          </select>
+            options={choices(data.opening.rows.map((a) => a.name))}
+          />
           <strong>账面余额 {money(balance)}</strong>
           <label>
             实际余额

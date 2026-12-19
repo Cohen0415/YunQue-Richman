@@ -26,8 +26,8 @@
   min-width: 0;
   color: var(--ink);
 }
-.position-fields input,
-.position-fields select {
+.position-fields input:not(.ant-select-selection-search-input),
+.position-fields .choice {
   min-width: 0;
   width: 100%;
 }

@@ -5,10 +5,27 @@
   color: var(--ink);
   padding-top: 10px;
 }
-.transfer-body input[type="file"] {
-  width: 100%;
-  padding: 7px;
+.transfer-file {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  background: var(--tint);
+  border: 1px dashed var(--highlight);
+  border-radius: 10px;
+  padding: 12px;
 }
+.transfer-file .ant-btn {
+  color: var(--primary);
+  height: 36px;
+}
+.transfer-file span[aria-live] {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+}
+
 .transfer-actions {
   display: flex;
   justify-content: flex-end;

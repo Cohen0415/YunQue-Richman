@@ -23,10 +23,7 @@
 .dash aside {
   position: static;
 }
-.dash kbd {
-  font-size: 12px;
-  color: var(--highlight);
-}
+
 .metrics,
 .filters,
 .line,
@@ -118,15 +115,24 @@
   align-items: center;
   gap: 10px;
 }
-.month-tools > input {
-  background: transparent;
-  font-size: 21px;
-  font-weight: 700;
-  border: none;
-  width: 185px;
-  padding: 0 4px;
-  cursor: pointer;
+.month-tools .ant-picker-input > input {
+  font-size: 19px;
+  font-weight: 650;
+  color: var(--ink);
 }
+.month-tools .ant-btn-default {
+  height: 38px;
+  color: var(--primary);
+  border-color: var(--highlight);
+}
+.month-tools .ant-btn-default:hover {
+  background: var(--tint);
+  border-color: var(--primary);
+}
+#entry .ant-picker {
+  width: 100%;
+}
+
 .month-tools button.ant-btn-text {
   padding: 5px;
 }
@@ -142,8 +148,8 @@
   color: var(--ink);
   flex-shrink: 0;
 }
-.basis select {
-  height: 31px;
+.basis .choice {
+  height: 34px;
 }
 .history .metrics {
   padding: 22px var(--gutter) var(--gutter);
@@ -171,13 +177,13 @@
   padding: 22px var(--gutter) 16px;
   gap: 9px;
 }
-.filters select,
+.filters .choice,
 .find {
   min-width: 0;
   height: 35px;
   font-size: 13px;
 }
-.filters select {
+.filters .choice {
   max-width: 21%;
 }
 .find {
@@ -207,10 +213,9 @@
 }
 .line {
   display: grid;
-  grid-template-columns: 70px 1.1fr 1fr 1.4fr minmax(76px, 0.9fr) minmax(
-      90px,
-      1fr
-    ) 62px;
+  grid-template-columns:
+    70px 1.1fr 1fr 1.4fr minmax(76px, 0.9fr) minmax(90px, 1fr)
+    62px;
   gap: 10px;
   padding: clamp(13px, 1.1vw, 22px) var(--gutter);
   border-top: var(--rule);
@@ -302,7 +307,7 @@
   .category {
     gap: 6px;
   }
-  .basis span {
+  .basis > span {
     font-size: 12px;
   }
 }
@@ -361,7 +366,7 @@
   align-items: center;
   justify-content: space-between;
 }
-.check-panel select {
+.check-panel .choice {
   max-width: 32%;
 }
 .check-tools {
@@ -391,8 +396,8 @@
   .filters {
     gap: 6px;
   }
-  .filters select {
-    padding: 0 4px;
+  .filters .choice {
+    font-size: 12px;
   }
   .find {
     width: 24%;
@@ -421,13 +426,19 @@
   scrollbar-width: auto;
   scrollbar-color: auto;
 }
-.transaction-time-popup .ant-picker-time-panel .ant-picker-time-panel-column::-webkit-scrollbar {
+.transaction-time-popup
+  .ant-picker-time-panel
+  .ant-picker-time-panel-column::-webkit-scrollbar {
   width: 11px;
 }
-.transaction-time-popup .ant-picker-time-panel .ant-picker-time-panel-column::-webkit-scrollbar-track {
+.transaction-time-popup
+  .ant-picker-time-panel
+  .ant-picker-time-panel-column::-webkit-scrollbar-track {
   background: var(--tint);
 }
-.transaction-time-popup .ant-picker-time-panel .ant-picker-time-panel-column::-webkit-scrollbar-thumb {
+.transaction-time-popup
+  .ant-picker-time-panel
+  .ant-picker-time-panel-column::-webkit-scrollbar-thumb {
   background: #96aaa5;
   border: 2px solid var(--tint);
   border-radius: 8px;

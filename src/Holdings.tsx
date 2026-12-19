@@ -1,3 +1,4 @@
+import Choice, { choices } from "./Choice";
 import { Button, Switch } from "antd";
 import { ChartNoAxesCombined } from "lucide-react";
 import type { State } from "./reports";
@@ -68,14 +69,12 @@ export function OpeningPosition({
           <div className="position-fields">
             <label>
               单位
-              <select
+              <Choice
                 value={p.unit}
-                onChange={(e) => change({ unit: e.target.value })}
-              >
-                {["克", "股", "份", "枚", "件", "盎司"].map((u) => (
-                  <option key={u}>{u}</option>
-                ))}
-              </select>
+                onChange={(value) => change({ unit: value })}
+                aria-label="计量单位"
+                options={choices(["克", "股", "份", "枚", "件", "盎司"])}
+              />
             </label>
             <label>
               期初数量

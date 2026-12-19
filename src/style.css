@@ -6,7 +6,9 @@ body {
   background: color-mix(in srgb, var(--primary) 4%, white);
   color: var(--ink);
   font:
-    14px "Microsoft YaHei UI", -apple-system, "PingFang SC",
+    14px "Microsoft YaHei UI",
+    -apple-system,
+    "PingFang SC",
     sans-serif;
   font-variant-numeric: tabular-nums;
 }
@@ -172,8 +174,9 @@ h2 small {
   font-size: 13px;
   padding-bottom: 7px;
 }
-input,
-select {
+input:where(
+  :not(.ant-select-selection-search-input, .ant-picker-input > input)
+) {
   font: inherit;
   color: inherit;
   background: white;

@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Alert, Button, Input, Modal, Segmented } from "antd";
-import { ArrowLeftRight } from "lucide-react";
+import { ArrowLeftRight, FolderOpen } from "lucide-react";
 import { invoke } from "@tauri-apps/api/core";
 import "./transfer.css";
 
@@ -50,6 +50,7 @@ function TransferDialog({
   close: () => void;
 }) {
   const [importing, mode] = useState(first);
+  const fileInput = useRef<HTMLInputElement>(null);
   const [file, pick] = useState<File>();
   const [password, type] = useState("");
   const [repeat, confirm] = useState("");
@@ -180,13 +181,34 @@ function TransferDialog({
               包含已保存的账户、持仓、流水、预算、结账记录、操作日志、主题和引导设置。启动密码由每台电脑单独管理。
             </div>
             {importing && (
-              <input
-                type="file"
-                accept=".yunque"
-                aria-label="选择迁移文件"
-                disabled={busy}
-                onChange={(e) => pick(e.target.files?.[0])}
-              />
+              <div className="transfer-file">
+                <Button
+                  disabled={busy}
+                  icon={<FolderOpen size={17} />}
+                  onClick={() => fileInput.current?.click()}
+                >
+                  {file ? "重新选择" : "选择文件"}
+                </Button>
+                <span aria-live="polite" title={file?.name}>
+                  {file?.name ?? "请选择 .yunque 迁移文件"}
+                </span>
+                <input
+                  hidden
+                  ref={fileInput}
+                  type="file"
+                  accept=".yunque"
+                  aria-label="选择迁移文件"
+                  disabled={busy}
+                  onChange={(e) => {
+                    const selected = e.target.files?.[0];
+                    if (selected) {
+                      pick(selected);
+                      fail("");
+                    }
+                    e.target.value = "";
+                  }}
+                />
+              </div>
             )}
             <Input.Password
               autoComplete="off"

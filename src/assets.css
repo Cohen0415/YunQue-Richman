@@ -35,7 +35,7 @@
   gap: 12px;
   margin: 20px 0;
 }
-.asset-fields label select {
+.asset-fields label .choice {
   flex: 1;
   margin-left: 10px;
 }

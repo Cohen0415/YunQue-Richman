@@ -1,3 +1,4 @@
+import Choice from "./Choice";
 import MonthPicker from "./MonthPicker";
 import { Download, Printer } from "lucide-react";
 import { useState } from "react";
@@ -160,23 +161,25 @@ export default function Reports({
               value={month}
               change={period}
             />
-            <select
+            <Choice
               aria-label="期间范围"
               value={annual ? "year" : "month"}
-              onChange={(e) => year(e.target.value === "year")}
-            >
-              <option value="month">按月</option>
-              <option value="year">按年</option>
-            </select>
+              onChange={(value) => year(value === "year")}
+              options={[
+                { value: "month", label: "按月" },
+                { value: "year", label: "按年" },
+              ]}
+            />
             {tab === 1 && (
-              <select
+              <Choice
                 aria-label="确认口径"
                 value={paid ? "1" : "0"}
-                onChange={(e) => setPaid(e.target.value === "1")}
-              >
-                <option value="0">按归属月</option>
-                <option value="1">按实际收付</option>
-              </select>
+                onChange={(value) => setPaid(value === "1")}
+                options={[
+                  { value: "0", label: "按归属月" },
+                  { value: "1", label: "按实际收付" },
+                ]}
+              />
             )}
             <div className="report-actions">
               <Button disabled={!!issues.length} onClick={() => window.print()}>

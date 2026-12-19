@@ -1,3 +1,5 @@
+import { DayPicker } from "./MonthPicker";
+import Choice, { choices } from "./Choice";
 import { AssetSettings, positionError, profileOf } from "./Assets";
 import Transfer from "./Transfer";
 import { decimal, pack } from "./positions";
@@ -173,14 +175,14 @@ function App() {
         {list.map(({ r, i }, index) => (
           <div key={i} className="row">
             <>
-              <select
+              <Choice
                 aria-label="账户类型"
                 value={r.kind}
-                onChange={(e) =>
+                onChange={(value) =>
                   change(i, {
-                    kind: e.target.value,
+                    kind: value,
                     profile:
-                      e.target.value === "投资"
+                      value === "投资"
                         ? {
                             ...profileOf({ ...r, kind: "投资", profile: null }),
                             portfolio: true,
@@ -190,11 +192,8 @@ function App() {
                     quote: undefined,
                   })
                 }
-              >
-                {types.map((t) => (
-                  <option key={t}>{t}</option>
-                ))}
-              </select>
+                options={choices(types)}
+              />
               <input
                 aria-label="账户名称"
                 maxLength={40}
@@ -287,12 +286,12 @@ function App() {
           <label>
             <CalendarDays size={17} />
             起账日{" "}
-            <input
-              aria-label="起账日"
-              type="date"
+            <DayPicker
+              label="起账日"
+
               value={date}
               max={today}
-              onChange={(e) => setDraft({ ...draft, date: e.target.value })}
+              change={(value) => setDraft({ ...draft, date: value })}
             />
           </label>
         </div>

@@ -1,3 +1,4 @@
+import Choice, { choices } from "./Choice";
 import { useState } from "react";
 import { OpeningPosition } from "./Holdings";
 import { micros, pack } from "./positions";
@@ -120,18 +121,17 @@ export function AssetSettings({
           <div className="asset-fields">
             <label>
               子分类
-              <select
+              <Choice
                 value={p.category}
                 aria-label={row.name + "子分类"}
-                onChange={(e) =>
-                  update({ profile: { ...p, category: e.target.value } })
+                onChange={(value) =>
+                  update({ profile: { ...p, category: value } })
                 }
-              >
-                <option value="">未细分</option>
-                {categories[row.kind].map((c) => (
-                  <option key={c}>{c}</option>
-                ))}
-              </select>
+                options={[
+                  { value: "", label: "未细分" },
+                  ...choices(categories[row.kind]),
+                ]}
+              />
             </label>
             <div>
               资产属性 <span>可多选</span>

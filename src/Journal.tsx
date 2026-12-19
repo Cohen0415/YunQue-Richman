@@ -1,3 +1,5 @@
+import { DayPicker } from "./MonthPicker";
+import Choice, { choices } from "./Choice";
 import TransactionTime from "./TransactionTime";
 import { useState } from "react";
 import { Button, Modal } from "antd";
@@ -130,13 +132,12 @@ export default function Journal({
         适合拆分收支、资产转移或折旧。信用卡、预付与跨期收入请使用专用入口。
       </p>
       <div className="tools" style={{ margin: "18px 0" }}>
-        <input
-          type="date"
-          aria-label="凭证日期"
+        <DayPicker
+          label="凭证日期"
           min={data.opening.date}
           max={today}
           value={date}
-          onChange={(e) => when(e.target.value)}
+          change={(value) => when(value)}
         />
         <TransactionTime value={clock} change={time} />
         <input
@@ -146,45 +147,42 @@ export default function Journal({
           onChange={(e) => write(e.target.value)}
           maxLength={200}
         />
-        <select
+        <Choice
           aria-label="现金流分组"
           value={cash ? activity : "非现金"}
           disabled={!cash}
-          onChange={(e) => group(e.target.value)}
-        >
-          {cash ? (
-            ["日常", "投资", "借贷"].map((s) => (
-              <option key={s} value={s}>
-                {s}活动
-              </option>
-            ))
-          ) : (
-            <option>非现金</option>
-          )}
-        </select>
+          onChange={(value) => group(value)}
+          options={
+            cash
+              ? ["日常", "投资", "借贷"].map((value) => ({
+                  value,
+                  label: value + "活动",
+                }))
+              : choices(["非现金"])
+          }
+        />
       </div>
       {rows.map((r, i) => (
         <div className="tools" key={i} style={{ margin: "8px 0" }}>
-          <select
+          <Choice
             aria-label="借贷方向"
             value={r.side}
-            onChange={(e) => change(i, { side: Number(e.target.value) })}
-          >
-            <option value="1">借</option>
-            <option value="-1">贷</option>
-          </select>
-          <select
+            onChange={(value) => change(i, { side: value })}
+            options={[
+              { value: 1, label: "借" },
+              { value: -1, label: "贷" },
+            ]}
+          />
+          <Choice
             style={{ flex: 1, minWidth: 0 }}
             aria-label="科目"
             value={r.index}
-            onChange={(e) => change(i, { index: Number(e.target.value) })}
-          >
-            {options.map((o, j) => (
-              <option key={j} value={j}>
-                {o.kind} · {o.name}
-              </option>
-            ))}
-          </select>
+            onChange={(value) => change(i, { index: value })}
+            options={options.map((o, value) => ({
+              value,
+              label: o.kind + " · " + o.name,
+            }))}
+          />
           <input
             style={{ textAlign: "right", width: 155 }}
             inputMode="decimal"

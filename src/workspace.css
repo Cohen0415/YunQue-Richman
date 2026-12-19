@@ -165,14 +165,14 @@
 .period-actions {
   flex-wrap: wrap;
 }
-.restore-row select {
+.restore-row .choice {
   min-width: 0;
   flex: 1;
 }
 .period-actions {
   margin-top: 20px;
 }
-.period-actions input {
+.period-actions .ant-picker {
   min-width: 145px;
   flex: 1;
 }
@@ -217,8 +217,8 @@
   .row {
     padding: 8px 0;
   }
-  .row input,
-  .row select {
+  .row > input,
+  .row .choice {
     height: 42px;
   }
   .account-register td,

@@ -1,3 +1,4 @@
+import Choice, { choices } from "./Choice";
 import TransactionTime from "./TransactionTime";
 import Reconcile from "./Reconcile";
 import { Fragment } from "react";
@@ -11,8 +12,8 @@ import {
   minutes,
 } from "./flow";
 import type { Item } from "./reports";
-import MonthPicker from "./MonthPicker";
-import { isMac, shortcut } from "./platform";
+import MonthPicker, { DayPicker } from "./MonthPicker";
+import { isMac } from "./platform";
 import { AssetOverview } from "./Assets";
 import { Holdings, portfolioRows } from "./Holdings";
 import { decimal, micros, market, price } from "./positions";
@@ -392,6 +393,12 @@ export default function Dashboard({
                 : ""
             : amount;
   async function save(undo: number | null = null) {
+    if (
+      !undo &&
+      mode === "跨期收入" &&
+      (!occurrence || occurrence > date || occurrence < opening.date)
+    )
+      return fail("请选择起账日至到账日期之间的归属日期");
     const n = parse(computed);
     if (!undo && holding) {
       if (valuation && (!qty || micros(amount) === null))
@@ -550,7 +557,10 @@ export default function Dashboard({
                 {month ? "全部月份" : "返回本月"}
               </Button>
               {month && month !== today.slice(0, 7) && (
-                <Button type="link" onClick={() => period(today.slice(0, 7))}>
+                <Button
+                  aria-label="本月"
+                  onClick={() => period(today.slice(0, 7))}
+                >
                   本月
                 </Button>
               )}
@@ -609,7 +619,7 @@ export default function Dashboard({
                 disabled={busy}
               >
                 <Plus size={18} />
-                记一笔 <kbd>{shortcut} N</kbd>
+                记一笔
               </Button>
             </div>
           )}
@@ -654,14 +664,15 @@ export default function Dashboard({
               <section className="history">
                 <div className="basis">
                   <h2>{month ? "月度收支" : "累计收支"}</h2>
-                  <select
+                  <Choice
                     aria-label="收支口径"
                     value={paid ? "paid" : "incurred"}
-                    onChange={(e) => setPaid(e.target.value === "paid")}
-                  >
-                    <option value="incurred">按归属月</option>
-                    <option value="paid">按实际收付</option>
-                  </select>
+                    onChange={(value) => setPaid(value === "paid")}
+                    options={[
+                      { value: "incurred", label: "按归属月" },
+                      { value: "paid", label: "按实际收付" },
+                    ]}
+                  />
                   <span>
                     {paid
                       ? "信用卡按还款日计支出，含期初欠款"
@@ -692,37 +703,30 @@ export default function Dashboard({
                       onChange={(e) => query(e.target.value)}
                     />
                   </label>
-                  <select
+                  <Choice
                     aria-label="筛选账户"
                     value={filter}
-                    onChange={(e) => filterBy(e.target.value)}
-                  >
-                    <option value="">全部账户</option>
-                    {accounts.map((a) => (
-                      <option key={a.name}>{a.name}</option>
-                    ))}
-                  </select>
-                  <select
+                    onChange={(value) => filterBy(value)}
+                    options={[
+                      { value: "", label: "全部账户" },
+                      ...choices(accounts.map((a) => a.name)),
+                    ]}
+                  />
+                  <Choice
                     aria-label="筛选类型"
                     value={kind}
-                    onChange={(e) => type(e.target.value)}
-                  >
-                    <option value="">全部类型</option>
-                    {[...modes, "退款", "高级凭证"].map((m) => (
-                      <option key={m}>{m}</option>
-                    ))}
-                  </select>
-                  <select
+                    onChange={(value) => type(value)}
+                    options={[
+                      { value: "", label: "全部类型" },
+                      ...choices([...modes, "退款", "高级凭证"]),
+                    ]}
+                  />
+                  <Choice
                     aria-label="流水排序"
                     value={order}
-                    onChange={(e) => orderBy(Number(e.target.value))}
-                  >
-                    {sorts.map((label, i) => (
-                      <option key={label} value={i}>
-                        {label}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(value) => orderBy(value)}
+                    options={sorts.map((label, value) => ({ value, label }))}
+                  />
                 </div>
                 {(search || filter || kind) && (
                   <div className="filtered">
@@ -1095,7 +1099,8 @@ export default function Dashboard({
           }
         }}
         afterOpenChange={(v) => {
-          if (v) document.getElementById("amount")?.focus();
+          if (v && !document.querySelector("#entry :focus"))
+            document.getElementById("amount")?.focus();
         }}
       >
         <form
@@ -1186,20 +1191,19 @@ export default function Dashboard({
                 : isIncome || mode === "投资赎回"
                   ? "收款账户"
                   : "付款账户"}
-              <select
+              <Choice
                 value={account}
-                onChange={(e) => {
+                onChange={(value) => {
                   if (valuation) fill("");
-                  select(e.target.value);
+                  select(value);
                   if (!category) to("");
                 }}
-              >
-                {sources.map((a) => (
-                  <option key={a.name} value={a.name}>
-                    {a.name} · {displayBalance(a)}
-                  </option>
-                ))}
-              </select>
+                aria-label="交易账户"
+                options={sources.map((a) => ({
+                  value: a.name,
+                  label: a.name + " · " + displayBalance(a),
+                }))}
+              />
             </label>
           )}
           {mode !== "退款" && !category && !valuation && (
@@ -1211,20 +1215,22 @@ export default function Dashboard({
                   : mode.startsWith("投资")
                     ? "投资账户"
                     : "信用卡"}
-              <select
+              <Choice
                 value={target}
-                onChange={(e) => {
+                onChange={(value) => {
                   setUnits("");
                   setBuyPrice("");
-                  to(e.target.value);
+                  to(value);
                 }}
-              >
-                {options.map((o) => (
-                  <option key={o} value={o}>
-                    {o} · {money(accounts.find((a) => a.name === o)!.value)}
-                  </option>
-                ))}
-              </select>
+                aria-label="目标账户"
+                options={options.map((o) => ({
+                  value: o,
+                  label:
+                    o +
+                    " · " +
+                    money(accounts.find((a) => a.name === o)!.value),
+                }))}
+              />
             </label>
           )}
           {holding && (
@@ -1276,13 +1282,13 @@ export default function Dashboard({
           )}
           <label>
             {mode === "跨期收入" ? "到账日期" : "交易日期"}
-            <input
-              type="date"
-              required
+            <DayPicker
+              label={mode === "跨期收入" ? "到账日期" : "交易日期"}
+
               min={opening.date}
               max={new Date().toLocaleDateString("sv-SE")}
               value={date}
-              onChange={(e) => when(e.target.value)}
+              change={(value) => when(value)}
             />
           </label>
           <div className="clock-tools">
@@ -1306,13 +1312,13 @@ export default function Dashboard({
           {mode === "跨期收入" && (
             <label>
               归属日期
-              <input
-                required
-                type="date"
+              <DayPicker
+                label="归属日期"
+
                 min={opening.date}
                 max={date}
                 value={occurrence}
-                onChange={(e) => attribute(e.target.value)}
+                change={(value) => attribute(value)}
               />
             </label>
           )}
@@ -1361,7 +1367,7 @@ export default function Dashboard({
             block
             size="large"
           >
-            {editing ? "保存修改" : "保存"}　{shortcut} S
+            {editing ? "保存修改" : "保存"}
           </Button>
         </form>
       </Modal>
