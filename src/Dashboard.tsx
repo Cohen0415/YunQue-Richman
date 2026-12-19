@@ -1287,15 +1287,7 @@ export default function Dashboard({
                 onChange={(e) => time(e.target.value)}
               />
             </label>
-            {["现在", "早餐", "午餐", "晚餐"].map((t, i) => (
-              <Button
-                key={t}
-                size="small"
-                onClick={() => time([nowTime(), "08:00", "12:00", "18:00"][i])}
-              >
-                {t}
-              </Button>
-            ))}
+            <Button onClick={() => time(nowTime())}>现在</Button>
           </div>
           {mode === "偿还贷款" && (
             <label>
