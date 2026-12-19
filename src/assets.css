@@ -1,27 +1,41 @@
-.asset-fields {
-  grid-column: 1/-1;
-  color: var(--muted);
-  font-size: 13px;
-  padding: 0 4px 5px;
+.asset-accounts .row {
+  grid-template-columns: 20% 1fr 26% 148px;
 }
-.asset-fields summary,
+.row-actions {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+}
+.row-actions .asset-settings {
+  color: var(--primary);
+  gap: 5px;
+  padding: 0 6px;
+}
+.asset-editor .ant-modal-title {
+  overflow-wrap: anywhere;
+  padding-right: 30px;
+}
+.asset-fields {
+  display: grid;
+  gap: 12px;
+  margin: 20px 0;
+}
+.asset-fields label select {
+  flex: 1;
+  margin-left: 10px;
+}
+.asset-fields > div > span {
+  color: var(--muted);
+  font-size: 12px;
+}
+.asset-options {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
 .asset-groups summary {
   cursor: pointer;
   color: var(--primary);
-}
-.asset-fields summary span {
-  margin-left: 12px;
-  color: var(--muted);
-}
-.asset-options {
-  display: flex;
-  gap: 10px;
-  align-items: center;
-  flex-wrap: wrap;
-  margin-top: 12px;
-}
-.asset-options select {
-  height: 32px;
 }
 .asset-options .ant-checkbox-wrapper {
   font-size: 13px;

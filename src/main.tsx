@@ -1,7 +1,6 @@
-import { AssetFields } from "./Assets";
+import { AssetSettings, positionError } from "./Assets";
 import Transfer from "./Transfer";
-import { OpeningPosition } from "./Holdings";
-import { decimal, pack, micros } from "./positions";
+import { decimal, pack } from "./positions";
 import { ThemeProvider, ThemePicker } from "./Theme";
 import Help from "./Help";
 import { useState, useEffect } from "react";
@@ -107,12 +106,8 @@ function App() {
     if (rows.some((r) => parse(r.cents) === null))
       return fail("请检查金额，最多 12 位整数、2 位小数");
     for (const r of rows) {
-      if (!r.position) continue;
-      const p = pack(r.position);
-      if (!p || !r.cents || (r.quote && micros(r.quote) === null))
-        return fail(r.name + "：请填写数量和期初市值，成本选填且最多两位小数");
-      if (BigInt(p.quantity) === 0n && (BigInt(p.cost ?? 0) || parse(r.cents)))
-        return fail(r.name + "：零持仓的市值和成本须为零");
+      const issue = positionError(r);
+      if (issue) return fail(r.name + "：" + issue);
     }
     setBusy(true);
     try {
@@ -141,7 +136,7 @@ function App() {
       .filter(({ r }) => types.includes(r.kind));
     const asset = types === assets;
     return (
-      <section>
+      <section className={asset ? "asset-accounts" : undefined}>
         <h2>
           {asset ? <Wallet /> : <Landmark />}
           {title}
@@ -200,35 +195,30 @@ function App() {
                   change(i, { cents: e.target.value, quote: undefined })
                 }
               />
-              <Button
-                type="text"
-                className="remove-account"
-                danger
-                aria-label={"移除账户 " + (r.name || r.kind)}
-                onClick={() =>
-                  modal.confirm({
-                    title: "从期初清单移除" + (r.name || "此账户") + "？",
-                    okText: "移除",
-                    okButtonProps: { danger: true },
-                    autoFocusButton: "cancel",
-                    cancelText: "取消",
-                    onOk: () => update(rows.filter((_, j) => j !== i)),
-                  })
-                }
-              >
-                <Trash2 size={16} />
-                移除
-              </Button>
-              {asset && (
-                <AssetFields
-                  key={r.kind}
-                  row={r}
-                  update={(profile) => change(i, { profile })}
-                />
-              )}
-              {["投资", "实物资产"].includes(r.kind) && (
-                <OpeningPosition row={r} update={(patch) => change(i, patch)} />
-              )}
+              <div className="row-actions">
+                {asset && (
+                  <AssetSettings row={r} apply={(next) => change(i, next)} />
+                )}
+                <Button
+                  type="text"
+                  className="remove-account"
+                  danger
+                  aria-label={"移除账户 " + (r.name || r.kind)}
+                  onClick={() =>
+                    modal.confirm({
+                      title: "从期初清单移除" + (r.name || "此账户") + "？",
+                      okText: "移除",
+                      okButtonProps: { danger: true },
+                      autoFocusButton: "cancel",
+                      cancelText: "取消",
+                      onOk: () => update(rows.filter((_, j) => j !== i)),
+                    })
+                  }
+                >
+                  <Trash2 size={16} />
+                  移除
+                </Button>
+              </div>
             </>
           </div>
         ))}

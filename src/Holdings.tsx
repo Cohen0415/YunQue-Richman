@@ -48,11 +48,22 @@ export function OpeningPosition({
             })
           }
         />
-        按数量管理{!p && <span>黄金、股票、基金等</span>}
+        按数量管理
       </div>
       {p && (
         <>
           <div className="position-fields">
+            <label>
+              期初市值（元）
+              <input
+                inputMode="decimal"
+                placeholder="可按单价计算"
+                value={row.cents}
+                onChange={(e) =>
+                  update({ cents: e.target.value, quote: undefined })
+                }
+              />
+            </label>
             <label>
               单位
               <select
@@ -103,7 +114,7 @@ export function OpeningPosition({
                 (valid.cost === null
                   ? "　未填成本，不计算盈亏"
                   : "　浮动盈亏 " + profit(value, BigInt(valid.cost)))
-              : "数量和单价最多 6 位小数。输入单价自动计算余额，或直接填写上方余额。"}
+              : "数量和单价最多 6 位小数。输入单价自动计算余额，或直接填写期初市值。"}
           </p>
         </>
       )}

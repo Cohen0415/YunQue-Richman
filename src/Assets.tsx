@@ -1,7 +1,9 @@
 import { useState } from "react";
-import { Button, Checkbox } from "antd";
-import { ChartPie, ChevronDown } from "lucide-react";
-import { assets, money, type Row, type Profile } from "./model";
+import { OpeningPosition } from "./Holdings";
+import { micros, pack } from "./positions";
+import { Button, Checkbox, Modal } from "antd";
+import { ChartPie, ChevronDown, Settings2 } from "lucide-react";
+import { assets, money, parse, type Row, type Profile } from "./model";
 import "./assets.css";
 
 const categories: Record<string, string[]> = {
@@ -42,50 +44,108 @@ function profileOf(row: Row): Profile {
     }
   );
 }
-export function AssetFields({
+export function positionError(row: Row) {
+  if (!row.position) return "";
+  const p = pack(row.position);
+  if (
+    !p ||
+    !row.cents ||
+    parse(row.cents) === null ||
+    (row.quote && micros(row.quote) === null)
+  )
+    return "请检查数量和期初市值，成本选填且最多两位小数";
+  if (BigInt(p.quantity) === 0n && (BigInt(p.cost ?? 0) || parse(row.cents)))
+    return "零持仓的市值和成本须为零";
+  return "";
+}
+
+export function AssetSettings({
   row,
-  update,
+  apply,
 }: {
   row: Row;
-  update: (p: Profile) => void;
+  apply: (item: Row) => void;
 }) {
-  const p = profileOf(row);
+  const [draft, setDraft] = useState<Row>();
+  const [error, fail] = useState("");
+  const p = profileOf(draft ?? row);
+  function update(patch: Partial<Row>) {
+    setDraft({ ...row, ...draft, ...patch });
+    fail("");
+  }
+  const name = row.name.trim() || row.kind;
   return (
-    <details
-      className="asset-fields"
-      open={row.kind === "实物资产" || row.kind === "投资"}
-    >
-      <summary>
-        分类与属性
-        <span>
-          {[p.category, ...keys.filter((k) => p[k]).map((k) => flags[k])]
-            .filter(Boolean)
-            .join(" · ") || "选填"}
-        </span>
-      </summary>
-      <div className="asset-options">
-        <select
-          value={p.category}
-          aria-label={row.name + "子分类"}
-          onChange={(e) => update({ ...p, category: e.target.value })}
+    <>
+      <Button
+        type="text"
+        className="asset-settings"
+        aria-label={"设置 " + name}
+        onClick={() => {
+          setDraft(row);
+          fail("");
+        }}
+      >
+        <Settings2 size={16} />
+        设置
+      </Button>
+      {draft && (
+        <Modal
+          className="asset-editor"
+          width={550}
+          centered
+          title={"资产设置 · " + name}
+          open
+          maskClosable={false}
+          okText="应用设置"
+          cancelText="取消"
+          onCancel={() => setDraft(undefined)}
+          onOk={() => {
+            const issue = positionError(draft);
+            if (issue) return fail(issue);
+            apply(draft);
+            setDraft(undefined);
+          }}
         >
-          <option value="">未细分</option>
-          {categories[row.kind].map((c) => (
-            <option key={c}>{c}</option>
-          ))}
-        </select>
-        {keys.map((k) => (
-          <Checkbox
-            key={k}
-            checked={p[k]}
-            onChange={(e) => update({ ...p, [k]: e.target.checked })}
-          >
-            {flags[k]}
-          </Checkbox>
-        ))}
-      </div>
-      <p>分类和属性用于分析资产结构，不影响账户余额。属性可多选。</p>
-    </details>
+          <div className="asset-fields">
+            <label>
+              子分类
+              <select
+                value={p.category}
+                aria-label={row.name + "子分类"}
+                onChange={(e) =>
+                  update({ profile: { ...p, category: e.target.value } })
+                }
+              >
+                <option value="">未细分</option>
+                {categories[row.kind].map((c) => (
+                  <option key={c}>{c}</option>
+                ))}
+              </select>
+            </label>
+            <div>
+              资产属性 <span>可多选</span>
+            </div>
+            <div className="asset-options">
+              {keys.map((k) => (
+                <Checkbox
+                  key={k}
+                  checked={p[k]}
+                  onChange={(e) =>
+                    update({ profile: { ...p, [k]: e.target.checked } })
+                  }
+                >
+                  {flags[k]}
+                </Checkbox>
+              ))}
+            </div>
+          </div>
+          {["投资", "实物资产"].includes(row.kind) && (
+            <OpeningPosition row={draft} update={update} />
+          )}
+          {error && <p role="alert">{error}</p>}
+        </Modal>
+      )}
+    </>
   );
 }
 const ratio = (n: bigint, d: bigint) =>
