@@ -1,15 +1,43 @@
-.report-page {
+.book-management {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 30%;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 20px;
 }
-.report-page aside {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.report-page aside select {
+.book-management select,
+.book-management input {
   width: 100%;
-  margin-top: 16px;
+}
+.book-management section > button,
+.book-management select {
+  margin-top: 14px;
+}
+.book-management h2 button {
+  margin-left: auto;
+}
+.report-controls {
+  align-items: center;
+}
+.report-actions {
+  margin-left: auto;
+  display: flex;
+  gap: 8px;
+}
+.report-page .paper section {
+  padding: 24px 28px;
+}
+.report-page table {
+  font-variant-numeric: tabular-nums;
+}
+.report-page td:first-child {
+  width: 30%;
+}
+@media (max-width: 1220px) {
+  header > div > span {
+    display: none;
+  }
+  header > div {
+    gap: 5px;
+  }
 }
 .report-page section p {
   line-height: 1.65;
@@ -26,9 +54,7 @@
 .tabs {
   margin: 16px 0 24px;
 }
-.actions {
-  margin-top: 18px;
-}
+
 .verified {
   color: #187357;
 }

@@ -38,36 +38,65 @@ fn change_activity(
     let mut conn = db.lock()?;
     daily::change(&mut conn, revision, input, undo).map_err(|e| e.to_string())
 }
-#[tauri::command]
-fn export_file(
-    db: tauri::State<Db>,
-    app: tauri::AppHandle,
-    label: Option<String>,
+async fn save_as(
+    window: tauri::WebviewWindow,
+    label: String,
     ext: String,
     bytes: Vec<u8>,
-) -> Result<String, String> {
-    let _guard = db.lock()?;
+) -> Result<bool, String> {
+    let name = format!(
+        "云雀记账-{label}-{}.{}",
+        chrono::Local::now().format("%Y%m%d-%H%M%S"),
+        ext
+    );
+    let Some(file) = rfd::AsyncFileDialog::new()
+        .set_parent(&window)
+        .set_title("另存为")
+        .add_filter(ext.to_uppercase(), &[ext.as_str()])
+        .set_file_name(name)
+        .save_file()
+        .await
+    else {
+        return Ok(false);
+    };
+    let path = file.path();
+    if !path
+        .extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| e.eq_ignore_ascii_case(&ext))
+    {
+        return Err(format!("请使用 .{ext} 文件扩展名"));
+    }
+    // 在同一目录写完临时文件，再替换用户在系统对话框确认的目标。
+    use std::io::Write;
+    let mut temp = tempfile::NamedTempFile::new_in(path.parent().ok_or("请选择保存目录")?)
+        .map_err(|_| "无法写入所选目录")?;
+    temp.write_all(&bytes)
+        .and_then(|_| temp.as_file().sync_all())
+        .map_err(|_| "保存失败，请检查磁盘空间")?;
+    temp.persist(path)
+        .map_err(|_| "保存失败，请检查目标文件是否已打开或只读")?;
+    Ok(true)
+}
+#[tauri::command]
+async fn export_file(
+    db: tauri::State<'_, Db>,
+    window: tauri::WebviewWindow,
+    label: String,
+    ext: String,
+    bytes: Vec<u8>,
+) -> Result<bool, String> {
+    drop(db.lock()?);
     if !matches!(ext.as_str(), "xlsx" | "csv" | "pdf") {
         return Err("不支持此格式".into());
     }
-    let dir = app.path().download_dir().map_err(|e| e.to_string())?;
-    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    let label = label.unwrap_or_default();
-    if label.chars().count() > 40 || !label.chars().all(|c| c.is_alphanumeric() || c == '-') {
+    if label.is_empty()
+        || label.chars().count() > 40
+        || !label.chars().all(|c| c.is_alphanumeric() || c == '-')
+    {
         return Err("无效的导出名称".into());
     }
-    let prefix = if label.is_empty() {
-        String::new()
-    } else {
-        format!("{label}-")
-    };
-    let file = dir.join(format!(
-        "云雀记账-{prefix}{}.{}",
-        chrono::Local::now().format("%Y%m%d-%H%M%S-%f"),
-        ext
-    ));
-    std::fs::write(&file, bytes).map_err(|e| e.to_string())?;
-    Ok(file.to_string_lossy().into_owned())
+    save_as(window, label, ext, bytes).await
 }
 #[tauri::command]
 fn audit(db: tauri::State<Db>) -> Result<Vec<(String, String, i64, String)>, String> {

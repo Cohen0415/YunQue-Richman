@@ -71,7 +71,7 @@ export function workbook(rows: Grid) {
     ),
   });
 }
-export function download(rows: Grid, ext: string) {
+export function download(rows: Grid, ext: string, label: string) {
   const bytes =
     ext === "xlsx"
       ? workbook(rows)
@@ -92,5 +92,9 @@ export function download(rows: Grid, ext: string) {
               )
               .join("\r\n"),
         );
-  return invoke<string>("export_file", { ext, bytes: Array.from(bytes) });
+  return invoke<boolean>("export_file", {
+    label,
+    ext,
+    bytes: Array.from(bytes),
+  });
 }

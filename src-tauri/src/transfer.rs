@@ -198,17 +198,20 @@ fn write_archive(
 
 #[tauri::command]
 pub async fn export_transfer(
-    app: tauri::AppHandle,
+    window: tauri::WebviewWindow,
     db: tauri::State<'_, Db>,
     settings: Preferences,
     password: String,
-) -> std::result::Result<String, String> {
-    let dir = app.path().download_dir().map_err(|e| e.to_string())?;
-    let conn = db.lock()?;
-    if ledger::read(&conn).map_err(|e| e.to_string())?.is_none() {
-        return Err("请先保存账本再导出".into());
-    }
-    write_archive(&dir, "换机迁移", &conn, settings, &password).map_err(|e| e.to_string())
+) -> std::result::Result<bool, String> {
+    let bytes = {
+        let conn = db.lock()?;
+        if ledger::read(&conn).map_err(|e| e.to_string())?.is_none() {
+            return Err("请先保存账本再导出".into());
+        }
+        let archive = collect(&conn, settings).map_err(|e| e.to_string())?;
+        encrypt(&archive, &password).map_err(|e| e.to_string())?
+    };
+    crate::save_as(window, "换机迁移".into(), "yunque".into(), bytes).await
 }
 
 fn restore(

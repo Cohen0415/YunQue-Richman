@@ -78,11 +78,12 @@ function TransferDialog({
         guide: localStorage.getItem("yunque.guide.seen") === "1",
       };
       if (!importing) {
-        const path = await invoke<string>("export_transfer", {
+        const saved = await invoke<boolean>("export_transfer", {
           settings,
           password,
         });
-        done("文件已保存到：" + path);
+        if (!saved) return;
+        done("迁移文件已导出。");
       } else {
         if (!file) return fail("请选择 .yunque 文件");
         if (file.size > 64 * 1024 * 1024) return fail("文件超过 64 MB 上限");
@@ -207,9 +208,7 @@ function TransferDialog({
                   value={repeat}
                   onChange={(e) => confirm(e.target.value)}
                 />
-                <div>
-                  加密文件将保存到「下载」。请记住密码，忘记后无法恢复文件。
-                </div>
+                <div>请记住密码，忘记后无法恢复文件。</div>
               </>
             )}
           </>

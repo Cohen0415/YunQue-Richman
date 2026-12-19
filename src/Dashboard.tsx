@@ -48,6 +48,7 @@ const expense = [
 ];
 const income = ["工资", "奖金", "投资收益", "租金", "利息", "分红", "其他收入"];
 import { automatic, report, type State } from "./reports";
+import BookManagement from "./BookManagement";
 import Reports from "./ReportPage";
 import { LockButtons } from "./Protection";
 import Journal from "./Journal";
@@ -56,7 +57,9 @@ import Trend from "./Trend";
 export default function Dashboard({ onEdit }: { onEdit: () => void }) {
   const [data, set] = useState<State>();
   const [manual, journal] = useState(false);
-  const [page, view] = useState(false);
+  const [page, view] = useState<"日常记账" | "财务报表" | "账本管理">(
+    "日常记账",
+  );
   const [interest, rate] = useState("");
   const [months, spread] = useState("12");
   const [occurrence, attribute] = useState("");
@@ -238,7 +241,7 @@ export default function Dashboard({ onEdit }: { onEdit: () => void }) {
         }),
       );
       if (!undo) {
-        view(false);
+        view("日常记账");
         choose("");
         period(date.slice(0, 7));
         filterBy("");
@@ -259,12 +262,15 @@ export default function Dashboard({ onEdit }: { onEdit: () => void }) {
         <div>
           <img src={bird} alt="" />
           云雀记账<span>个人账本</span>
-          <Button type={page ? "text" : "primary"} onClick={() => view(false)}>
-            日常记账
-          </Button>
-          <Button type={page ? "primary" : "text"} onClick={() => view(true)}>
-            报表与账本
-          </Button>
+          {(["日常记账", "财务报表", "账本管理"] as const).map((item) => (
+            <Button
+              key={item}
+              type={page === item ? "primary" : "text"}
+              onClick={() => view(item)}
+            >
+              {item}
+            </Button>
+          ))}
           <small>
             <ShieldCheck size={16} />
             本地离线
@@ -277,7 +283,7 @@ export default function Dashboard({ onEdit }: { onEdit: () => void }) {
       <main className="dash">
         <div className="intro">
           <div>
-            <h1>{page ? "财务报表" : "财务概览"}</h1>
+            <h1>{page === "日常记账" ? "财务概览" : page}</h1>
             <p>起账于 {opening.date}　·　人民币（元）</p>
           </div>
           {manual && (
@@ -293,25 +299,41 @@ export default function Dashboard({ onEdit }: { onEdit: () => void }) {
                 filterBy("");
                 type("");
                 fail("");
-                view(false);
+                view("日常记账");
                 journal(false);
               }}
             />
           )}
-          <div className="tools">
-            <Button size="large" disabled={busy} onClick={() => journal(true)}>
-              高级凭证
-            </Button>
-            <Button type="primary" size="large" onClick={open} disabled={busy}>
-              <Plus size={18} />
-              记一笔 <kbd>Ctrl N</kbd>
-            </Button>
-          </div>
+          {page === "日常记账" && (
+            <div className="tools">
+              <Button
+                size="large"
+                disabled={busy}
+                onClick={() => journal(true)}
+              >
+                高级凭证
+              </Button>
+              <Button
+                type="primary"
+                size="large"
+                onClick={open}
+                disabled={busy}
+              >
+                <Plus size={18} />
+                记一笔 <kbd>Ctrl N</kbd>
+              </Button>
+            </div>
+          )}
         </div>
-        {page ? (
-          <Reports
+        {page === "账本管理" ? (
+          <BookManagement
             data={data}
             set={set}
+            initial={month || today.slice(0, 7)}
+          />
+        ) : page === "财务报表" ? (
+          <Reports
+            data={data}
             paid={paid}
             setPaid={setPaid}
             initial={month || today.slice(0, 7)}

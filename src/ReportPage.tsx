@@ -1,6 +1,6 @@
-import Transfer from "./Transfer";
-import { useState, useEffect } from "react";
-import { Button, Modal } from "antd";
+import { Download, Printer } from "lucide-react";
+import { useState } from "react";
+import { Button, Modal, Dropdown, message as toast } from "antd";
 import { invoke } from "@tauri-apps/api/core";
 import { report, type State, type Line } from "./reports";
 import { money, today } from "./model";
@@ -25,13 +25,12 @@ function percent(a: bigint, b: bigint) {
 }
 export default function Reports({
   data,
-  set,
   paid,
   setPaid,
   initial,
 }: {
   data: State;
-  set: (state: State) => void;
+
   paid: boolean;
   setPaid: (value: boolean) => void;
   initial: string;
@@ -44,32 +43,7 @@ export default function Reports({
   const [annual, year] = useState(false);
   const [tab, select] = useState(0);
   const [detail, show] = useState<Line>();
-  const [logs, history] = useState<[string, string, number, string][]>();
-  const [files, list] = useState<string[]>([]);
-  const [filename, pick] = useState("");
-  const [notice, message] = useState("");
-  const [modal, context] = Modal.useModal();
-  const [busy, lock] = useState(false);
-  async function backups(restore: string) {
-    try {
-      lock(true);
-      const paths = await invoke<string[]>("backups", { restore });
-      if (restore && restore !== "create") {
-        location.reload();
-        return;
-      }
-      list(paths);
-      pick(paths[1] ?? "");
-      if (restore) message("已备份：" + paths[1]);
-    } catch (e) {
-      message(String(e));
-    } finally {
-      lock(false);
-    }
-  }
-  useEffect(() => {
-    backups("");
-  }, []);
+  const [api, notice] = toast.useMessage();
   const code = annual ? month.slice(0, 4) : month;
   const prev = previous(code);
   const comparable = prev >= data.opening.date.slice(0, prev.length);
@@ -123,7 +97,7 @@ export default function Reports({
   ];
   async function pdf(all: boolean) {
     setExporting(true);
-    message("正在生成 PDF…");
+
     try {
       const [{ makePdf }, res] = await Promise.all([
         import("./pdf"),
@@ -149,46 +123,35 @@ export default function Reports({
         new Uint8Array(await res.arrayBuffer()),
         today,
       );
-      const path = await invoke<string>("export_file", {
+      const saved = await invoke<boolean>("export_file", {
         ext: "pdf",
         bytes: Array.from(bytes),
         label: code + "-" + (all ? "财务报表" : names[tab]),
       });
-      message("已导出：" + path);
+      if (saved) api.success("已导出");
     } catch (e) {
-      message("PDF 导出失败：" + String(e));
+      api.error("PDF 导出失败：" + String(e));
     } finally {
       setExporting(false);
     }
   }
-  function save(rows: Grid, ext: string) {
-    download(rows, ext)
-      .then((path) => message("已导出：" + path))
-      .catch((e) => message(String(e)));
-  }
-  async function control(through: string) {
+  async function save(ext: string) {
+    setExporting(true);
     try {
-      lock(true);
-      set(
-        await invoke<State>("period_control", {
-          through,
-          revision: data.revision,
-        }),
-      );
-      message(through ? "已结账至 " + through : "已解除期间锁定");
+      if (await download(grid, ext, code + "-" + names[tab]))
+        api.success("已导出");
     } catch (e) {
-      message(String(e));
+      api.error(String(e));
     } finally {
-      lock(false);
+      setExporting(false);
     }
   }
-  const plans = data.entries.filter((e) => e.mode === "预付分摊");
   return (
     <div className="report-page">
-      {context}
+      {notice}
       <div className="paper" style={{ minWidth: 0 }}>
         <section>
-          <div className="tools">
+          <div className="tools report-controls">
             <input
               aria-label="选择期间"
               type="month"
@@ -218,6 +181,37 @@ export default function Reports({
                 <option value="1">按实际收付</option>
               </select>
             )}
+            <div className="report-actions">
+              <Button disabled={!!issues.length} onClick={() => window.print()}>
+                <Printer size={16} />
+                打印
+              </Button>
+              <Dropdown
+                trigger={["click"]}
+                disabled={!!issues.length || exporting}
+                menu={{
+                  items: [
+                    { key: "pdf", label: "当前报表 PDF" },
+                    { key: "all", label: "整套报表 PDF" },
+                    { key: "xlsx", label: "当前报表 Excel" },
+                    { key: "csv", label: "当前报表 CSV" },
+                  ],
+                  onClick: ({ key }) =>
+                    key === "pdf" || key === "all"
+                      ? pdf(key === "all")
+                      : save(key),
+                }}
+              >
+                <Button
+                  type="primary"
+                  disabled={!!issues.length}
+                  loading={exporting}
+                >
+                  <Download size={16} />
+                  导出报表
+                </Button>
+              </Dropdown>
+            </div>
           </div>
           <div className="tools tabs">
             {names.map((name, i) => (
@@ -270,251 +264,43 @@ export default function Reports({
             </table>
           </div>
           {!comparable && <p>上期早于起账期间，无可比数据。</p>}
-          <div className="tools actions">
-            <Button
-              type="primary"
-              loading={exporting}
-              disabled={!!issues.length}
-              onClick={() => pdf(false)}
-            >
-              导出 PDF
-            </Button>
-            <Button
-              disabled={!!issues.length || exporting}
-              onClick={() => pdf(true)}
-            >
-              整套 PDF
-            </Button>
-            <Button
-              disabled={!!issues.length}
-              onClick={() => save(grid, "csv")}
-            >
-              导出 CSV
-            </Button>
-            <Button
-              disabled={!!issues.length}
-              onClick={() => save(grid, "xlsx")}
-            >
-              导出 Excel
-            </Button>
-            <Button disabled={!!issues.length} onClick={() => window.print()}>
-              打印
-            </Button>
-          </div>
         </section>
-        {plans.length > 0 && (
-          <section className="plans">
-            <h2>预付分摊计划</h2>
-            {plans.map((p) => {
-              const parts = data.entries.filter((e) => e.parent === p.id);
-              const due = parts.filter((e) => e.date > today);
-              return (
-                <div className="balance" key={p.id}>
-                  <span>
-                    {p.date} · {p.category}　{parts.length - due.length}/
-                    {parts.length} 期
-                  </span>
-                  <span>
-                    待摊 {money(due.reduce((n, e) => n + BigInt(e.cents), 0n))}
-                  </span>
-                  <Button
-                    onClick={() =>
-                      show({
-                        name: p.category + "分摊计划",
-                        value: BigInt(p.cents),
-                        items: parts.reverse(),
-                      })
-                    }
-                  >
-                    查看计划
-                  </Button>
-                </div>
-              );
-            })}
-          </section>
-        )}
       </div>
-      <aside>
-        {notice && <section role="status">{notice}</section>}
-        <section>
-          <h2>期间管理</h2>
-          <p>{data.closed ? "已结账至 " + data.closed : "所有期间均可记账"}</p>
-          <p>结账会锁定所选月及之前的凭证和期初余额。</p>
-          <Button
-            block
-            disabled={busy || !!issues.length || month <= data.closed || annual}
-            onClick={() =>
-              modal.confirm({
-                title: "确认结账至 " + month + "？",
-                okText: "结账",
-                cancelText: "取消",
-                onOk: () => control(month),
-              })
-            }
-          >
-            结账至 {month}
-          </Button>
-          {data.closed && (
-            <Button
-              block
-              disabled={busy}
-              onClick={() =>
-                modal.confirm({
-                  title: "解除所有已结账月份的锁定？",
-                  okText: "反结账",
-                  cancelText: "取消",
-                  onOk: () => control(""),
-                })
-              }
-            >
-              反结账
-            </Button>
-          )}
-        </section>
-        <section>
-          <h2>
-            账本备份
-            <Transfer disabled={busy} />
-          </h2>
-          <p>{files[0]}</p>
-          <Button
-            block
-            type="primary"
-            disabled={busy}
-            onClick={() => backups("create")}
-          >
-            立即备份
-          </Button>
-          {!!files[1] && (
-            <>
-              <select
-                aria-label="选择备份"
-                value={filename}
-                onChange={(e) => pick(e.target.value)}
-              >
-                {files.slice(1).map((f) => (
-                  <option key={f}>{f}</option>
-                ))}
-              </select>
-              <Button
-                block
-                disabled={busy}
-                onClick={() =>
-                  modal.confirm({
-                    title: "从此备份恢复？",
-                    content:
-                      filename + " 将替换当前账本。恢复前会自动备份当前数据。",
-                    okText: "确认恢复",
-                    cancelText: "取消",
-                    onOk: () => backups(filename),
-                  })
-                }
-              >
-                恢复所选备份
-              </Button>
-            </>
-          )}
-          <Button
-            block
-            onClick={() =>
-              save(
-                [
-                  [
-                    "凭证号",
-                    "日期",
-                    "类型",
-                    "科目",
-                    "账户",
-                    "借正贷负（元）",
-                    "备注",
-                  ],
-                  ...data.entries.flatMap((e) =>
-                    e.lines.map(([a, k, n]) => [
-                      String(e.id),
-                      e.date,
-                      e.mode,
-                      k,
-                      a,
-                      BigInt(n),
-                      e.note,
-                    ]),
-                  ),
-                ],
-                "csv",
-              )
-            }
-          >
-            导出全部有效流水 CSV
-          </Button>
-          <Button
-            block
-            onClick={() =>
-              save(
-                [
-                  ["账户", "类型", "期初余额", "当前余额"],
-                  ...data.opening.rows.map((r, i) => [
-                    r.name,
-                    r.kind,
-                    BigInt(r.cents),
-                    BigInt(data.balances[i]),
-                  ]),
-                ],
-                "csv",
-              )
-            }
-          >
-            导出账户 CSV
-          </Button>
-          <Button
-            block
-            onClick={() =>
-              invoke<[string, string, number, string][]>("audit")
-                .then(history)
-                .catch((e) => message(String(e)))
-            }
-          >
-            查看操作记录
-          </Button>
-        </section>
-      </aside>
-      <Modal
-        title="最近 200 条操作记录"
-        open={!!logs}
-        footer={null}
-        onCancel={() => history(undefined)}
-      >
-        {logs?.map(([at, action, id, detail], i) => (
-          <div style={{ overflowWrap: "anywhere" }} key={i}>
-            {at}　{action}　#{id}
-            {detail && <p>{detail}</p>}
-            <hr />
-          </div>
-        ))}
-      </Modal>
-      <Modal
-        width={650}
-        title={detail?.name + " · " + money(detail?.value ?? 0n)}
-        footer={null}
-        open={!!detail}
-        onCancel={() => show(undefined)}
-      >
-        {!detail?.items.length && <p>无交易明细。期初数可在账户管理中核对。</p>}
-        {detail?.items.map((e) => (
-          <article key={e.id}>
-            <strong>
-              #{e.id}　{e.date}　{e.mode}{" "}
-              {e.parent ? " · 原凭证 #" + e.parent : ""}　{e.note}
-            </strong>
-            {e.lines.map(([name, k, n], i) => (
-              <div key={i}>
-                {BigInt(n) > 0 ? "借" : "贷"}　{k} · {name}
-                <strong>{money(BigInt(n) > 0 ? BigInt(n) : -BigInt(n))}</strong>
-              </div>
-            ))}
-            <hr />
-          </article>
-        ))}
-      </Modal>
+      <VoucherDetails detail={detail} close={() => show(undefined)} />
     </div>
+  );
+}
+export function VoucherDetails({
+  detail,
+  close,
+}: {
+  detail?: Line;
+  close: () => void;
+}) {
+  return (
+    <Modal
+      width={650}
+      title={detail?.name + " · " + money(detail?.value ?? 0n)}
+      footer={null}
+      open={!!detail}
+      onCancel={close}
+    >
+      {!detail?.items.length && <p>无交易明细。期初数可在账户管理中核对。</p>}
+      {detail?.items.map((e) => (
+        <article key={e.id}>
+          <strong>
+            #{e.id}　{e.date}　{e.mode}{" "}
+            {e.parent ? " · 原凭证 #" + e.parent : ""}　{e.note}
+          </strong>
+          {e.lines.map(([name, k, n], i) => (
+            <div key={i}>
+              {BigInt(n) > 0 ? "借" : "贷"}　{k} · {name}
+              <strong>{money(BigInt(n) > 0 ? BigInt(n) : -BigInt(n))}</strong>
+            </div>
+          ))}
+          <hr />
+        </article>
+      ))}
+    </Modal>
   );
 }
