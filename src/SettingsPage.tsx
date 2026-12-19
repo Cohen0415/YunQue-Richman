@@ -176,6 +176,8 @@ export default function SettingsPage({ data }: { data: State }) {
                         [
                           "凭证号",
                           "日期",
+                          "交易时间",
+                          "记账时间",
                           "类型",
                           "科目",
                           "账户",
@@ -186,6 +188,8 @@ export default function SettingsPage({ data }: { data: State }) {
                           e.lines.map(([a, k, n]) => [
                             String(e.id),
                             e.date,
+                            e.clock ?? "",
+                            e.recorded ?? "",
                             e.mode,
                             k,
                             a,

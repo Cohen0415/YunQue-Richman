@@ -20,7 +20,7 @@ mod tests;
 const MAGIC: &[u8] = b"YUNQUE01";
 const LIMIT: usize = 64 * 1024 * 1024;
 // 按外键依赖顺序导入。最后写入结账日期，避免拦截历史凭证。
-const TABLES: [&str; 13] = [
+const TABLES: [&str; 15] = [
     "accounts",
     "vouchers",
     "postings",
@@ -33,6 +33,8 @@ const TABLES: [&str; 13] = [
     "trade_quantities",
     "budgets",
     "asset_profiles",
+    "event_details",
+    "reconciliations",
     "controls",
 ];
 #[derive(Serialize, Deserialize)]
@@ -46,6 +48,8 @@ enum Cell {
 pub struct Preferences {
     theme: String,
     guide: bool,
+    #[serde(default)]
+    order: u8,
 }
 #[derive(Serialize, Deserialize)]
 struct Archive {
@@ -103,6 +107,14 @@ fn rebuild(archive: &mut Archive) -> Result<Connection> {
     let tx = db.transaction()?;
     tx.execute_batch("DELETE FROM accounts;DELETE FROM controls;")?;
     for name in TABLES {
+        if matches!(name, "event_details" | "reconciliations")
+            && !archive.tables.contains_key(name)
+            && ["0.8.", "0.9.", "0.10."]
+                .iter()
+                .any(|v| archive.version.starts_with(v))
+        {
+            continue;
+        }
         if name == "asset_profiles"
             && archive.version.starts_with("0.8.")
             && !archive.tables.contains_key(name)

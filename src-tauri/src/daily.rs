@@ -8,7 +8,7 @@ mod tests;
 
 pub fn init(db: &mut Connection, dir: &Path) -> Result<()> {
     let version: i64 = db.query_row("PRAGMA user_version", [], |r| r.get(0))?;
-    if version > 8 {
+    if version > 9 {
         return Err("请用新版云雀打开账本".into());
     }
     db.execute_batch("PRAGMA foreign_keys=ON")?;
@@ -120,6 +120,21 @@ pub fn init(db: &mut Connection, dir: &Path) -> Result<()> {
         tx.execute_batch(include_str!("../migrations/008.sql"))?;
         tx.commit()?;
     }
+    if version < 9 {
+        if version == 8 {
+            db.backup(
+                "main",
+                dir.join(format!(
+                    "ledger-v8-{}.db",
+                    chrono::Local::now().timestamp_micros()
+                )),
+                None,
+            )?;
+        }
+        let tx = db.transaction()?;
+        tx.execute_batch(include_str!("../migrations/009.sql"))?;
+        tx.commit()?;
+    }
     Ok(())
 }
 
@@ -138,9 +153,15 @@ pub struct Input {
     #[serde(default)]
     pub occurrence: String,
     pub quantity: Option<String>,
+    #[serde(default)]
+    pub clock: String,
+    pub refund_of: Option<i64>,
 }
 #[derive(Serialize, Debug)]
 struct Entry {
+    sort_id: i64,
+    recorded: String,
+    valuation: Option<String>,
     id: i64,
     #[serde(flatten)]
     input: Input,
@@ -152,6 +173,7 @@ struct Entry {
 #[derive(Serialize)]
 pub struct State {
     pub opening: Book,
+    checks: HashMap<String, Check>,
     pub closed: String,
     pub issues: Vec<String>,
     pub revision: i64,
@@ -166,7 +188,7 @@ pub fn snapshot(db: &Connection) -> Result<State> {
     let mut holdings: Vec<_> = opening.rows.iter().map(|a| a.position.clone()).collect();
     let mut amounts = Vec::new();
     let mut positions = HashMap::new();
-    let mut cards = HashMap::<usize, VecDeque<(String, i64)>>::new();
+    let mut cards = HashMap::<usize, VecDeque<(String, i64, i64)>>::new();
     for (i, row) in opening.rows.iter().enumerate() {
         let n = row.cents.parse::<i64>()?;
         amounts.push(n);
@@ -174,7 +196,7 @@ pub fn snapshot(db: &Connection) -> Result<State> {
         if row.kind == "信用卡" {
             let q = cards.entry(i).or_default();
             if n > 0 {
-                q.push_back(("期初欠款".into(), n));
+                q.push_back(("期初欠款".into(), n, 0));
             }
         }
     }
@@ -183,7 +205,11 @@ pub fn snapshot(db: &Connection) -> Result<State> {
         positions.insert((name, kind), amounts.len());
         amounts.push(0);
     }
-    let mut stmt=db.prepare("SELECT t.id,t.entry_date,t.mode,t.note,t.cents,d.name,d.kind,c.name,c.kind,t.interest,t.parent,t.category,(SELECT value FROM valuations WHERE voucher_id=t.id) FROM events t JOIN accounts d ON d.id=t.debit JOIN accounts c ON c.id=t.credit ORDER BY t.entry_date,t.id")?;
+    let mut stmt=db.prepare("SELECT t.id,t.entry_date,t.mode,t.note,t.cents,d.name,d.kind,c.name,c.kind,t.interest,t.parent,t.category,
+        (SELECT value FROM valuations WHERE voucher_id=t.id), coalesce(m.clock,''),m.refund_of,coalesce(m.sort_id,t.id),datetime(v.created_at,'localtime')
+        FROM events t JOIN accounts d ON d.id=t.debit JOIN accounts c ON c.id=t.credit
+        JOIN vouchers v ON v.id=t.id LEFT JOIN event_details m ON m.voucher_id=t.id
+        ORDER BY t.entry_date,coalesce(m.clock,''),coalesce(m.sort_id,t.id),t.id")?;
     let mut lines=db.prepare("SELECT a.name,a.kind,p.cents FROM postings p JOIN accounts a ON p.account_id=a.id WHERE p.voucher_id=? ORDER BY p.cents DESC")?;
     let mut quantities =
         db.prepare("SELECT quantity,unit FROM trade_quantities WHERE voucher_id=?")?;
@@ -195,7 +221,12 @@ pub fn snapshot(db: &Connection) -> Result<State> {
         if date < opening.date {
             return Err("起账日不能晚于已有流水".into());
         }
-        let mode: String = r.get(2)?;
+        let refund_of: Option<i64> = r.get(14)?;
+        let mode: String = if refund_of.is_some() {
+            "退款".into()
+        } else {
+            r.get(2)?
+        };
         let n: i64 = r.get(4)?;
         let (d, dk, c, _ck): (String, String, String, String) =
             (r.get(5)?, r.get(6)?, r.get(7)?, r.get(8)?);
@@ -231,11 +262,32 @@ pub fn snapshot(db: &Connection) -> Result<State> {
             if let Some(q) = cards.get_mut(&i) {
                 amounts[i] = amounts[i].checked_sub(delta).ok_or("余额超限")?;
                 if delta < 0 {
-                    q.push_back((d.clone(), n));
+                    // 先用之前退款形成的溢缴款，再把新增欠款加入还款队列。
+                    let unpaid = n.min(amounts[i].max(0));
+                    if unpaid > 0 {
+                        q.push_back((d.clone(), unpaid, r.get(0)?));
+                    }
+                } else if let Some(original) = refund_of {
+                    // 优先抵消原消费，再抵扣其他欠款。已还清时留作卡内溢缴款。
+                    let mut left = n;
+                    for (_, due, _) in q.iter_mut().filter(|(_, _, id)| *id == original) {
+                        let part = left.min(*due);
+                        *due -= part;
+                        left -= part;
+                    }
+                    for (_, due, _) in q.iter_mut() {
+                        if left == 0 {
+                            break;
+                        }
+                        let part = left.min(*due);
+                        *due -= part;
+                        left -= part;
+                    }
+                    q.retain(|(_, amount, _)| *amount > 0);
                 } else {
                     let mut left = n;
                     while left > 0 {
-                        let (label, due) = q
+                        let (label, due, _) = q
                             .front_mut()
                             .ok_or("还款超过当时欠款，请检查交易日期、金额和后续还款")?;
                         let part = left.min(*due);
@@ -271,15 +323,22 @@ pub fn snapshot(db: &Connection) -> Result<State> {
             }
         }
         let (account, target) = if (mode == "资产估值" && dk != "净资产")
-            || matches!(mode.as_str(), "收入" | "跨期收入" | "确认收入" | "投资赎回")
-        {
+            || matches!(
+                mode.as_str(),
+                "退款" | "收入" | "跨期收入" | "确认收入" | "投资赎回"
+            ) {
             (d, c)
         } else {
             (c, d)
         };
         entries.push(Entry {
             id: r.get(0)?,
+            sort_id: r.get(15)?,
+            recorded: r.get(16)?,
+            valuation: r.get::<_, Option<i64>>(12)?.map(|v| v.to_string()),
             input: Input {
+                clock: r.get(13)?,
+                refund_of,
                 date,
                 mode,
                 account,
@@ -297,6 +356,27 @@ pub fn snapshot(db: &Connection) -> Result<State> {
             lines: details,
         });
     }
+    let mut remaining = HashMap::new();
+    for e in &entries {
+        if e.input.mode == "支出" {
+            remaining.insert(
+                e.id,
+                (
+                    &e.input.account,
+                    &e.input.target,
+                    e.input.cents.parse::<i64>()?,
+                ),
+            );
+        } else if let Some(original) = e.input.refund_of {
+            let (account, target, left) = remaining
+                .get_mut(&original)
+                .ok_or("退款不能早于原支出，且需保留原支出")?;
+            *left -= e.input.cents.parse::<i64>()?;
+            if **account != e.input.account || **target != e.input.target || *left < 0 {
+                return Err("退款必须退回原账户，且累计金额不能超过原支出".into());
+            }
+        }
+    }
     entries.reverse();
     let closed = db.query_row("SELECT through FROM controls", [], |r| r.get(0))?;
     let mut check=db.prepare("SELECT p.voucher_id,sum(p.cents) FROM postings p GROUP BY p.voucher_id HAVING sum(p.cents)!=0")?;
@@ -310,7 +390,21 @@ pub fn snapshot(db: &Connection) -> Result<State> {
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
 
+    let mut checks = HashMap::new();
+    let mut stmt=db.prepare("SELECT a.name,r.checked,r.completed,r.balance FROM reconciliations r JOIN accounts a ON r.account_id=a.id")?;
+    let mut rows = stmt.query([])?;
+    while let Some(r) = rows.next()? {
+        checks.insert(
+            r.get(0)?,
+            Check {
+                checked: serde_json::from_str(&r.get::<_, String>(1)?)?,
+                completed: r.get(2)?,
+                balance: r.get::<_, Option<i64>>(3)?.map(|n| n.to_string()),
+            },
+        );
+    }
     Ok(State {
+        checks,
         closed,
         issues,
         opening,
@@ -332,9 +426,22 @@ pub fn change(
     if revision != current.revision {
         return Err("账本已更新，请重新打开".into());
     }
-    let (id, log, action) = match (input, undo) {
-        (Some(x), None) => {
-            let id = record(&tx, &current, &x)?;
+    let replacing = undo.is_some() && input.is_some();
+    let (old_id, old_log, sort_id) = if let Some(old) = undo {
+        reverse(&tx, &current, old, false)?
+    } else {
+        (0, String::new(), 0)
+    };
+    let (id, log, action) = match input {
+        Some(x) => {
+            let refreshed;
+            let current = if replacing && x.mode == "资产估值" {
+                refreshed = snapshot(&tx)?;
+                &refreshed
+            } else {
+                &current
+            };
+            let id = record(&tx, current, &x)?;
             if matches!(x.mode.as_str(), "投资买入" | "投资赎回") {
                 let i = current
                     .opening
@@ -359,35 +466,22 @@ pub fn change(
                     return Err("请先启用持仓".into());
                 }
             }
-            (id, serde_json::to_string(&x)?, "新增流水")
+            stamp(&tx, id, &x.clock, sort_id, x.refund_of)?;
+            (
+                id,
+                if replacing {
+                    serde_json::json!({"before":serde_json::from_str::<serde_json::Value>(&old_log)?,"after":x}).to_string()
+                } else {
+                    serde_json::to_string(&x)?
+                },
+                if replacing {
+                    "修改流水"
+                } else {
+                    "新增流水"
+                },
+            )
         }
-        (None, Some(old)) => {
-            let e = current
-                .entries
-                .iter()
-                .find(|e| e.id == old)
-                .ok_or("流水已撤销")?;
-            if e.parent.is_some() {
-                return Err("请撤销关联的原交易".into());
-            }
-            let mut id = 0;
-            for entry in current
-                .entries
-                .iter()
-                .filter(|v| v.id == old || v.parent == Some(old))
-            {
-                tx.execute(
-                    "INSERT INTO vouchers(entry_date,kind,reversed_id) VALUES (?,'REVERSAL',?)",
-                    params![entry.input.date, entry.id],
-                )?;
-                let rev = tx.last_insert_rowid();
-                if entry.id == old {
-                    id = rev;
-                }
-                tx.execute("INSERT INTO postings SELECT ?,account_id,-cents FROM postings WHERE voucher_id=?",params![rev,entry.id])?;
-            }
-            (id, serde_json::to_string(e)?, "冲销流水")
-        }
+        None if undo.is_some() => (old_id, old_log, "冲销流水"),
         _ => return Err("请选择一项操作".into()),
     };
     if !tx.query_row(
@@ -442,6 +536,35 @@ fn record(tx: &Connection, current: &State, x: &Input) -> Result<i64> {
         return Err("日期须在起账日至今天之间".into());
     }
     let n = x.cents.parse::<i64>()?;
+    if let Some(original) = x.refund_of {
+        let e = current
+            .entries
+            .iter()
+            .find(|v| v.id == original && v.input.mode == "支出")
+            .ok_or("原支出不存在")?;
+        if x.mode != "退款"
+            || n <= 0
+            || n > e.input.cents.parse::<i64>()?
+            || x.note.chars().count() > 200
+        {
+            return Err("请检查退款金额和备注".into());
+        }
+        let (a, b): (i64, i64) = tx.query_row(
+            "SELECT credit,debit FROM events WHERE id=?",
+            [original],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )?;
+        // 原支出反向分录，退款关联保存在 event_details。
+        return post(
+            tx,
+            &x.date,
+            "支出",
+            &x.note,
+            None,
+            &e.input.target,
+            &[(a, n), (b, -n)],
+        );
+    }
     if x.mode == "资产估值" {
         if !(0..=99_999_999_999_999).contains(&n) {
             return Err("请输入有效的估值金额".into());
@@ -592,4 +715,146 @@ fn record(tx: &Connection, current: &State, x: &Input) -> Result<i64> {
         }
         _ => Err("交易类型错误".into()),
     }
+}
+
+pub fn stamp(
+    tx: &Connection,
+    id: i64,
+    clock: &str,
+    sort_id: i64,
+    refund: Option<i64>,
+) -> Result<()> {
+    if !clock.is_empty()
+        && !chrono::NaiveTime::parse_from_str(clock, "%H:%M")
+            .is_ok_and(|t| t.format("%H:%M").to_string() == clock)
+    {
+        return Err("时间格式应为 HH:MM".into());
+    }
+    tx.execute(
+        "INSERT INTO event_details VALUES(?,?,?,?)",
+        params![id, clock, if sort_id == 0 { id } else { sort_id }, refund],
+    )?;
+    Ok(())
+}
+pub fn reverse(
+    tx: &Connection,
+    current: &State,
+    old: i64,
+    manual: bool,
+) -> Result<(i64, String, i64)> {
+    let e = current
+        .entries
+        .iter()
+        .find(|e| e.id == old)
+        .ok_or("流水已撤销")?;
+    if current
+        .entries
+        .iter()
+        .any(|v| v.input.refund_of == Some(old))
+    {
+        return Err("请先撤销关联退款".into());
+    }
+    if manual && e.input.mode != "高级凭证" {
+        return Err("请使用普通流水编辑".into());
+    }
+    if e.parent.is_some() {
+        return Err("请撤销关联的原交易".into());
+    }
+    let mut id = 0;
+    for entry in current
+        .entries
+        .iter()
+        .filter(|v| v.id == old || v.parent == Some(old))
+    {
+        tx.execute(
+            "INSERT INTO vouchers(entry_date,kind,reversed_id) VALUES (?,'REVERSAL',?)",
+            params![entry.input.date, entry.id],
+        )?;
+        let rev = tx.last_insert_rowid();
+        if entry.id == old {
+            id = rev;
+        }
+        tx.execute(
+            "INSERT INTO postings SELECT ?,account_id,-cents FROM postings WHERE voucher_id=?",
+            params![rev, entry.id],
+        )?;
+    }
+
+    tx.execute("UPDATE reconciliations SET checked=coalesce((SELECT json_group_array(value) FROM json_each(checked) WHERE value<>?),'[]') WHERE account_id IN (SELECT account_id FROM postings WHERE voucher_id=?)",params![old,old])?;
+    Ok((id, serde_json::to_string(e)?, e.sort_id))
+}
+
+#[derive(Serialize)]
+struct Check {
+    checked: Vec<i64>,
+    completed: Option<String>,
+    balance: Option<String>,
+}
+
+#[tauri::command]
+pub fn reconcile(
+    db: tauri::State<crate::Db>,
+    revision: i64,
+    account: String,
+    checked: Vec<i64>,
+    actual: Option<String>,
+) -> std::result::Result<State, String> {
+    let mut conn = db.lock()?;
+    reconcile_account(&mut conn, revision, &account, checked, actual).map_err(|e| e.to_string())
+}
+fn reconcile_account(
+    db: &mut Connection,
+    revision: i64,
+    account: &str,
+    mut checked: Vec<i64>,
+    actual: Option<String>,
+) -> Result<State> {
+    let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    let state = snapshot(&tx)?;
+    if state.revision != revision {
+        return Err("账本已更新，请重新打开".into());
+    }
+    let index = state
+        .opening
+        .rows
+        .iter()
+        .position(|a| a.name == account)
+        .ok_or("账户不存在")?;
+    let kind = &state.opening.rows[index].kind;
+    let ids: std::collections::HashSet<_> = state
+        .entries
+        .iter()
+        .filter(|e| {
+            e.parent.is_none()
+                && e.lines
+                    .iter()
+                    .any(|(name, k, _)| name == account && k == kind)
+        })
+        .map(|e| e.id)
+        .collect();
+    checked.sort_unstable();
+    checked.dedup();
+    if checked.iter().any(|i| !ids.contains(i)) {
+        return Err("核对记录与账户不符".into());
+    }
+    let account_id: i64 = tx.query_row(
+        "SELECT id FROM accounts WHERE name=? AND kind=?",
+        params![account, kind],
+        |r| r.get(0),
+    )?;
+    tx.execute("INSERT INTO reconciliations(account_id,checked) VALUES(?,?) ON CONFLICT(account_id) DO UPDATE SET checked=excluded.checked",params![account_id,serde_json::to_string(&checked)?])?;
+    if let Some(text) = actual {
+        let value = text.parse::<i64>()?;
+        if value.to_string() != state.balances[index] || ids.len() != checked.len() {
+            return Err("请核对全部流水并确认余额一致".into());
+        }
+        tx.execute("UPDATE reconciliations SET completed=datetime('now','localtime'),balance=? WHERE account_id=?",params![value,account_id])?;
+        tx.execute(
+            "INSERT INTO audit_logs(action,voucher_id,snapshot) VALUES('账户对账',?,?)",
+            params![revision, account],
+        )?;
+    }
+    let result = snapshot(&tx)?;
+    tx.commit()?;
+    Ok(result)
 }

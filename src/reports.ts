@@ -1,5 +1,9 @@
 import type { Book } from "./model";
 export type Item = {
+  clock?: string;
+  recorded?: string;
+  valuation?: string;
+  refund_of?: number;
   quantity?: string | null;
   id: number;
   mode: string;
@@ -15,6 +19,10 @@ export type Item = {
   lines: [string, string, string][];
 };
 export type State = {
+  checks?: Record<
+    string,
+    { checked: number[]; completed: string | null; balance: string | null }
+  >;
   holdings?: (import("./positions").Position | null)[];
   opening: Book;
   revision: number;
@@ -166,12 +174,13 @@ export function report(
         : 0;
     add(
       flows[group],
-      ["支出", "收入", "预付分摊", "跨期收入"].includes(m) ? label : m,
+      ["退款", "支出", "收入", "预付分摊", "跨期收入"].includes(m) ? label : m,
       movement,
       e,
     );
     if (m === "收入" || m === "跨期收入") add(received, label, movement, e);
-    if (m === "支出" || m === "预付分摊") add(paidOut, label, -movement, e);
+    if (m === "支出" || m === "退款" || m === "预付分摊")
+      add(paidOut, label, -movement, e);
     if (m === "偿还贷款") add(paidOut, "贷款利息", BigInt(e.interest), e);
     if (m === "信用卡还款")
       for (const [label, cents] of e.allocation)

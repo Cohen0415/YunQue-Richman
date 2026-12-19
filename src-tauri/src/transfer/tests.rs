@@ -64,6 +64,7 @@ fn prefs() -> Preferences {
     Preferences {
         theme: "#2363ad".into(),
         guide: true,
+        order: 1,
     }
 }
 
@@ -73,6 +74,8 @@ fn legacy_transfer_without_profiles() -> Result<()> {
     let mut old = collect(&db, prefs())?;
     old.version = "0.8.0".into();
     old.tables.remove("asset_profiles");
+    old.tables.remove("event_details");
+    old.tables.remove("reconciliations");
     let rebuilt = rebuild(&mut old)?;
     let state = daily::snapshot(&rebuilt)?;
     assert_eq!(state.closed, "2024-01");

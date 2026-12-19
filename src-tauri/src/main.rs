@@ -133,6 +133,7 @@ fn main() {
             save_book,
             activity,
             change_activity,
+            daily::reconcile,
             manage::period_control,
             manage::backups,
             export_file,

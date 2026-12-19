@@ -50,6 +50,8 @@ fn add(
         db,
         rev,
         Some(Input {
+            clock: String::new(),
+            refund_of: None,
             quantity: None,
             date: date.into(),
             mode: mode.into(),
@@ -142,6 +144,8 @@ fn joint_scenario_and_close() -> Result<()> {
             &mut db,
             rev,
             Some(Input {
+                clock: String::new(),
+                refund_of: None,
                 quantity: None,
                 mode: mode.into(),
                 account: "银行".into(),
@@ -185,6 +189,8 @@ fn backup_restore_and_rounding() -> Result<()> {
         &mut db,
         rev,
         Some(Input {
+            clock: String::new(),
+            refund_of: None,
             quantity: None,
             mode: "预付分摊".into(),
             account: "银行".into(),
@@ -403,5 +409,148 @@ fn split_posting() -> Result<()> {
     assert_eq!(s.entries[0].lines.len(), 4);
     let back = change(&mut db, s.revision, None, Some(s.revision))?;
     assert_eq!(back.balances[0], "10000");
+    Ok(())
+}
+
+#[test]
+fn timed_replacement_refunds_and_checks() -> Result<()> {
+    let mut db = setup()?;
+    let make = |clock: &str, n: &str, refund: Option<i64>| {
+        serde_json::from_value::<Input>(serde_json::json!({
+        "mode":if refund.is_some(){"退款"}else{"支出"},"account":"银行","date":"2025-02-01","target":"餐饮","note":"午餐","cents":n,"clock":clock,"refund_of":refund
+    })).unwrap()
+    };
+    let rev = snapshot(&db)?.revision;
+    let noon = change(&mut db, rev, Some(make("12:12", "1500", None)), None)?;
+    let lunch = noon.entries[0].id;
+    let morning = change(
+        &mut db,
+        noon.revision,
+        Some(make("08:47", "300", None)),
+        None,
+    )?;
+    assert_eq!(morning.entries[0].id, lunch);
+    let ids = vec![lunch, morning.entries[1].id];
+    assert!(reconcile_account(
+        &mut db,
+        morning.revision,
+        "银行",
+        ids.clone(),
+        Some("8500".into())
+    )
+    .is_err());
+    reconcile_account(&mut db, morning.revision, "银行", ids, Some("8200".into()))?;
+    assert!(change(
+        &mut db,
+        morning.revision,
+        Some(make("25:00", "1200", None)),
+        Some(lunch)
+    )
+    .is_err());
+    let intact = snapshot(&db)?;
+    assert_eq!(intact.checks["银行"].checked.len(), 2);
+    assert_eq!(intact.balances[0], "8200");
+    let edited = change(
+        &mut db,
+        morning.revision,
+        Some(make("08:00", "1200", None)),
+        Some(lunch),
+    )?;
+    assert_eq!(edited.checks["银行"].checked.len(), 1);
+    assert_eq!(edited.balances[0], "8500");
+    let id = edited.entries[1].id;
+    assert!(change(
+        &mut db,
+        edited.revision,
+        Some(make("07:59", "100", Some(id))),
+        None
+    )
+    .is_err());
+    let partial = change(
+        &mut db,
+        edited.revision,
+        Some(make("12:20", "100", Some(id))),
+        None,
+    )?;
+    assert_eq!(partial.balances[0], "8600");
+    assert_eq!(partial.entries[0].input.account, "银行");
+    assert_eq!(partial.entries[0].input.mode, "退款");
+    assert!(change(&mut db, partial.revision, None, Some(id)).is_err());
+    assert!(change(
+        &mut db,
+        partial.revision,
+        Some(make("12:30", "1101", Some(id))),
+        None
+    )
+    .is_err());
+    let full = change(
+        &mut db,
+        partial.revision,
+        Some(make("12:30", "1100", Some(id))),
+        None,
+    )?;
+    assert_eq!(full.balances[0], "9700");
+    crate::manage::close(&mut db, "2025-02", full.revision)?;
+    assert!(change(
+        &mut db,
+        full.revision,
+        Some(make("12:30", "100", None)),
+        Some(full.entries[0].id)
+    )
+    .is_err());
+    assert_eq!(snapshot(&db)?.balances, full.balances);
+    Ok(())
+}
+
+#[test]
+fn refund_after_credit_payment() -> Result<()> {
+    let mut db = setup()?;
+    let card = add(&mut db, "支出", "信用卡", "餐饮", "200", "2025-01-02")?;
+    let paid = add(
+        &mut db,
+        "信用卡还款",
+        "银行",
+        "信用卡",
+        "1200",
+        "2025-01-03",
+    )?;
+    let refund = serde_json::from_value(
+        serde_json::json!({"mode":"退款","account":"信用卡","target":"餐饮","date":"2025-02-01","note":"","cents":"200","refund_of":card.revision}),
+    )?;
+    let s = change(&mut db, paid.revision, Some(refund), None)?;
+    assert_eq!(s.balances[2], "-200");
+    add(&mut db, "支出", "信用卡", "交通", "300", "2025-02-02")?;
+    let end = add(&mut db, "信用卡还款", "银行", "信用卡", "100", "2025-02-03")?;
+    assert_eq!(end.balances[2], "0");
+    assert_eq!(
+        end.entries[0].allocation,
+        vec![("交通".to_string(), "100".to_string())]
+    );
+    Ok(())
+}
+
+#[test]
+fn upgrade_v8_keeps_unknown_time_and_restores_backup() -> Result<()> {
+    let mut db = setup()?;
+    let old = add(&mut db, "支出", "银行", "餐饮", "235", "2025-01-01")?;
+    db.execute_batch(
+        "DROP TABLE event_details; DROP TABLE reconciliations; PRAGMA user_version=8;",
+    )?;
+    let dir = tempfile::tempdir()?;
+    init(&mut db, dir.path())?;
+    let migrated = snapshot(&db)?;
+    assert_eq!(old.balances, migrated.balances);
+    assert!(migrated.entries[0].input.clock.is_empty());
+    let backup = std::fs::read_dir(dir.path())?.next().unwrap()?.path();
+    let source = Connection::open(&backup)?;
+    assert_eq!(
+        source.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))?,
+        8
+    );
+    drop(source);
+    std::fs::copy(&backup, dir.path().join("yunque-legacy.db"))?;
+    add(&mut db, "支出", "银行", "交通", "100", "2025-02-10")?;
+    crate::manage::backup(&mut db, dir.path(), "yunque-legacy.db")?;
+    assert_eq!(snapshot(&db)?.balances, old.balances);
     Ok(())
 }

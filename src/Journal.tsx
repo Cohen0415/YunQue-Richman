@@ -2,16 +2,21 @@ import { useState } from "react";
 import { Button, Modal } from "antd";
 import { invoke } from "@tauri-apps/api/core";
 import { today, parse, money } from "./model";
-import type { State } from "./reports";
+import { nowTime, numeric } from "./flow";
+import type { Item, State } from "./reports";
 import { Plus, Trash2 } from "lucide-react";
 
 export default function Journal({
+  initial,
+  replace,
   data,
   expense,
   income,
   done,
   cancel,
 }: {
+  initial?: Item;
+  replace?: number;
   data: State;
   expense: string[];
   income: string[];
@@ -34,13 +39,31 @@ export default function Journal({
     ...[...expense, "贷款利息"].map((name) => ({ name, kind: "支出" })),
     ...income.map((name) => ({ name, kind: "收入" })),
   ];
-  const [rows, edit] = useState([
-    { index: options.findIndex((o) => o.kind === "支出"), side: 1, amount: "" },
-    { index: 0, side: -1, amount: "" },
-  ]);
-  const [date, when] = useState(today);
-  const [note, write] = useState("");
-  const [activity, group] = useState("日常");
+  for (const [name, kind] of initial?.lines ?? [])
+    if (!options.some((o) => o.name === name && o.kind === kind))
+      options.push({ name, kind });
+  const [rows, edit] = useState(() =>
+    initial
+      ? initial.lines.map(([name, kind, n]) => ({
+          index: options.findIndex((o) => o.name === name && o.kind === kind),
+          side: BigInt(n) > 0 ? 1 : -1,
+          amount: numeric(n.replace("-", "")),
+        }))
+      : [
+          {
+            index: options.findIndex((o) => o.kind === "支出"),
+            side: 1,
+            amount: "",
+          },
+          { index: 0, side: -1, amount: "" },
+        ],
+  );
+  const [date, when] = useState(replace ? initial!.date : today);
+  const [clock, time] = useState(replace ? (initial!.clock ?? "") : nowTime());
+  const [note, write] = useState(initial?.note ?? "");
+  const [activity, group] = useState(
+    initial && initial.category !== "非现金" ? initial.category : "日常",
+  );
   const [error, fail] = useState("");
   const [busy, lock] = useState(false);
   const sum = (side: number) =>
@@ -73,6 +96,8 @@ export default function Journal({
           revision: data.revision,
           input: {
             lines,
+            clock,
+            replace,
             date,
             note: note.trim(),
             activity: cash ? activity : "非现金",
@@ -88,7 +113,7 @@ export default function Journal({
   }
   return (
     <Modal
-      title="高级凭证"
+      title={replace ? "编辑高级凭证" : "高级凭证"}
       width={690}
       open
       maskClosable={false}
@@ -111,6 +136,12 @@ export default function Journal({
           max={today}
           value={date}
           onChange={(e) => when(e.target.value)}
+        />
+        <input
+          type="time"
+          aria-label="交易时间"
+          value={clock}
+          onChange={(e) => time(e.target.value)}
         />
         <input
           style={{ flex: 1 }}

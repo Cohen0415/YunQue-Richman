@@ -164,6 +164,9 @@ pub fn save(db: &mut Connection, mut book: Book) -> Result<Book> {
             tx.commit()?;
             return Ok(saved);
         }
+        if tx.table_exists(None, "reconciliations")? {
+            tx.execute("DELETE FROM reconciliations", [])?;
+        }
         tx.execute(
             "INSERT INTO vouchers(entry_date,kind,reversed_id) VALUES (?,'REVERSAL',?)",
             params![prev.date, prev.revision],

@@ -4,6 +4,9 @@ use serde::{Deserialize, Serialize};
 #[derive(Deserialize, Serialize)]
 pub struct Journal {
     date: String,
+    #[serde(default)]
+    clock: String,
+    replace: Option<i64>,
     note: String,
     activity: String,
     lines: Vec<(String, String, String)>,
@@ -14,6 +17,11 @@ pub fn post(db: &mut Connection, revision: i64, x: Journal) -> Result<daily::Sta
     if state.revision != revision {
         return Err("账本已更新，请重新打开".into());
     }
+    let order = if let Some(old) = x.replace {
+        daily::reverse(&tx, &state, old, true)?.2
+    } else {
+        0
+    };
     let day = chrono::NaiveDate::parse_from_str(&x.date, "%Y-%m-%d")?;
     if day.to_string() != x.date
         || x.date < state.opening.date
@@ -88,6 +96,7 @@ pub fn post(db: &mut Connection, revision: i64, x: Journal) -> Result<daily::Sta
         "INSERT INTO audit_logs(action,voucher_id,snapshot) VALUES ('高级凭证',?,?)",
         params![id, serde_json::to_string(&x)?],
     )?;
+    daily::stamp(&tx, id, &x.clock, order, None)?;
     let result = daily::snapshot(&tx)?;
     tx.commit()?;
     Ok(result)

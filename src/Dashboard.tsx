@@ -1,3 +1,15 @@
+import Reconcile from "./Reconcile";
+import { Fragment } from "react";
+import {
+  nowTime,
+  numeric,
+  sorts,
+  sorted,
+  statement,
+  totals,
+  minutes,
+} from "./flow";
+import type { Item } from "./reports";
 import MonthPicker from "./MonthPicker";
 import { isMac, shortcut } from "./platform";
 import { AssetOverview } from "./Assets";
@@ -6,7 +18,7 @@ import { decimal, micros, market, price } from "./positions";
 import SettingsPage from "./SettingsPage";
 import { useState, useEffect } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { Button, Modal, Empty, Segmented } from "antd";
+import { Button, Modal, Dropdown, Empty, Segmented } from "antd";
 import {
   Plus,
   ChevronLeft,
@@ -35,7 +47,11 @@ import {
   ArrowDownLeft,
   ArrowLeftRight,
   CreditCard,
+  Pencil,
+  Ellipsis,
   Undo2,
+  Copy,
+  Trash2,
 } from "lucide-react";
 import { money, parse, assets, debts, today } from "./model";
 import bird from "../src-tauri/icons/icon.png";
@@ -113,6 +129,14 @@ export default function Dashboard({
   const [data, set] = useState<State>();
   const [panel, switchPanel] = useState("预算");
   const [structure, showStructure] = useState(false);
+  const [editing, edit] = useState<Item>();
+  const [original, from] = useState<Item>();
+  const [clock, time] = useState(nowTime);
+  const [checking, check] = useState("");
+  const [order, sort] = useState(() => {
+    const n = Number(localStorage.getItem("yunque.order"));
+    return sorts[n] ? n : 0;
+  });
   const [manual, journal] = useState(false);
   const [interest, rate] = useState("");
   const [months, spread] = useState("12");
@@ -140,6 +164,10 @@ export default function Dashboard({
       .catch((e) => fail(String(e)));
   }, []);
   function open() {
+    edit(undefined);
+    from(undefined);
+    time(nowTime());
+    spread("12");
     choose("支出");
     setUnits("");
     setBuyPrice("");
@@ -159,6 +187,7 @@ export default function Dashboard({
         e.shiftKey ||
         e.repeat ||
         structure ||
+        checking ||
         document.querySelector(".help-dialog,.transfer-dialog,.password-dialog")
       )
         return;
@@ -167,13 +196,14 @@ export default function Dashboard({
         open();
       }
       if (e.key.toLowerCase() === "s" && mode && !busy) {
+        if (document.querySelector(".ant-modal-confirm")) return;
         e.preventDefault();
         document.querySelector<HTMLFormElement>("#entry")?.requestSubmit();
       }
     }
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [mode, data, busy, manual, structure]);
+  }, [mode, data, busy, manual, structure, checking]);
   if (!data) return <div className="loading">{error || "正在读取流水…"}</div>;
   const { opening, entries, balances, revision } = data;
   const accounts = [...opening.rows, ...automatic]
@@ -191,6 +221,10 @@ export default function Dashboard({
   const cash = assets.slice(0, 3);
   const sum = (types: string[]) =>
     accounts.reduce((s, a) => (types.includes(a.kind) ? s + a.value : s), 0n);
+  function displayBalance(a: { kind: string; value: bigint }) {
+    if (a.kind === "信用卡" && a.value < 0n) return "溢缴 " + money(-a.value);
+    return (debts.includes(a.kind) ? "欠 " : "") + money(a.value);
+  }
   const total = sum(assets),
     debt = sum(debts);
   const list = entries.filter((e) => !e.parent && e.date.startsWith(month));
@@ -227,6 +261,58 @@ export default function Dashboard({
     d.setMonth(d.getMonth() + delta);
     period(d.toLocaleDateString("sv-SE").slice(0, 7));
   }
+  const checkedIds = new Set(data.checks?.[filter]?.checked);
+  sorted(shown, order);
+  const days = totals(shown);
+  const running = statement(data, filter);
+  const selected = opening.rows.find((a) => a.name === filter);
+  const lockedParents = new Set(
+    entries
+      .filter((e) => e.parent && e.date.slice(0, 7) <= data.closed)
+      .map((e) => e.parent),
+  );
+  const refunded = new Map<number, bigint>();
+  for (const e of entries)
+    if (e.refund_of)
+      refunded.set(
+        e.refund_of,
+        (refunded.get(e.refund_of) ?? 0n) + BigInt(e.cents),
+      );
+  function orderBy(n: number) {
+    sort(n);
+    localStorage.setItem("yunque.order", String(n));
+    more(30);
+  }
+  function populate(e: Item, copy = false) {
+    open();
+    from(e);
+    if (!copy) {
+      edit(e);
+      when(e.date);
+      time(e.clock ?? "");
+    }
+    if (e.mode === "高级凭证") {
+      choose("");
+      journal(true);
+      return;
+    }
+    const children = entries.filter((v) => v.parent === e.id);
+    choose(e.mode);
+    select(e.account);
+    to(["预付分摊", "跨期收入"].includes(e.mode) ? e.category : e.target);
+    rate(numeric(e.interest || "0"));
+    write(e.note);
+    spread(String(children.length || 12));
+    attribute(children[0]?.date ?? "");
+    if (e.quantity) setUnits(decimal(BigInt(e.quantity)));
+    const pos =
+      data?.holdings?.[opening.rows.findIndex((a) => a.name === e.account)];
+    fill(
+      e.valuation && pos
+        ? price(BigInt(e.valuation), BigInt(pos.quantity))
+        : numeric(e.valuation ?? e.cents),
+    );
+  }
   const valuation = mode === "资产估值";
   const sources = valuation
     ? accounts.filter((a) => ["投资", "实物资产"].includes(a.kind))
@@ -235,7 +321,11 @@ export default function Dashboard({
           cash.includes(a.kind) || (mode === "支出" && a.kind === "信用卡"),
       );
   const account =
-    sources.find((a) => a.name === source)?.name ?? sources[0]?.name ?? "";
+    mode === "退款" && original
+      ? original.account
+      : (sources.find((a) => a.name === source)?.name ??
+        sources[0]?.name ??
+        "");
   const isIncome = mode === "收入" || mode === "跨期收入";
   const category = isIncome || mode === "支出" || mode === "预付分摊";
   const options = category
@@ -253,11 +343,14 @@ export default function Dashboard({
                 : a.kind === "信用卡",
         )
         .map((a) => a.name);
-  const target = valuation
-    ? "估值变动"
-    : options.includes(dest)
-      ? dest
-      : (options[0] ?? "");
+  const target =
+    mode === "退款" && original
+      ? original.target
+      : valuation
+        ? "估值变动"
+        : options.includes(dest)
+          ? dest
+          : (options[0] ?? "");
   const index = opening.rows.findIndex(
     (r) => r.name === (valuation ? account : target),
   );
@@ -268,24 +361,40 @@ export default function Dashboard({
   const sold = mode === "投资赎回";
   const count = micros(units);
   const buying = holding && mode === "投资买入";
+  const priorSale =
+    editing?.mode === "投资赎回" &&
+    editing.target === target &&
+    editing.quantity;
+  const available = qty + (priorSale ? BigInt(priorSale) : 0n);
+  const saleValue = current + (priorSale ? BigInt(editing!.cents) : 0n);
   const computed =
-    buying && buyPrice
-      ? count
-        ? market(count, buyPrice)
-        : ""
-      : holding && valuation
-        ? market(qty, amount)
-        : holding && sold
-          ? qty && count
-            ? money((current * count + qty / 2n) / qty).replaceAll(",", "")
-            : ""
-          : amount;
+    editing?.valuation &&
+    valuation &&
+    account === editing.account &&
+    holding &&
+    amount === price(BigInt(editing.valuation), qty)
+      ? numeric(editing.valuation)
+      : buying && buyPrice
+        ? count
+          ? market(count, buyPrice)
+          : ""
+        : holding && valuation
+          ? market(qty, amount)
+          : holding && sold
+            ? priorSale && count === BigInt(priorSale)
+              ? numeric(editing!.cents)
+              : available && count
+                ? money(
+                    (saleValue * count + available / 2n) / available,
+                  ).replaceAll(",", "")
+                : ""
+            : amount;
   async function save(undo: number | null = null) {
     const n = parse(computed);
     if (!undo && holding) {
       if (valuation && (!qty || micros(amount) === null))
         return fail("请检查持仓和单价，最多六位小数");
-      if (!valuation && (!count || (sold && count > qty)))
+      if (!valuation && (!count || (sold && count > available && !priorSale)))
         return fail("请检查交易数量，最多六位小数，不能超出可赎回数量");
       if (buying && buyPrice && micros(buyPrice) === null)
         return fail("买入单价最多 12 位整数、6 位小数");
@@ -298,6 +407,35 @@ export default function Dashboard({
       ((!n && !(valuation && amount !== "" && n === 0n)) || !target || !account)
     )
       return fail("请填写大于零的金额（最多两位小数），并选择可用账户。");
+    if (!undo && !editing && n) {
+      const similar = entries.find(
+        (e) =>
+          !e.parent &&
+          e.account === account &&
+          e.mode === mode &&
+          e.date === date &&
+          BigInt(e.cents) === n &&
+          e.clock &&
+          clock &&
+          Math.abs(minutes(e.clock) - minutes(clock)) <= 10,
+      );
+      if (
+        similar &&
+        !(await modal.confirm({
+          title: "发现相似流水，是否重复记账？",
+          content: [
+            similar.date,
+            similar.clock,
+            account,
+            similar.note || similar.category,
+            money(n),
+          ].join(" · "),
+          okText: "仍然保存",
+          cancelText: "返回检查",
+        }))
+      )
+        return;
+    }
     lock(true);
     fail("");
     try {
@@ -308,6 +446,9 @@ export default function Dashboard({
             ? null
             : {
                 date,
+                clock,
+                refund_of:
+                  mode === "退款" ? (editing?.refund_of ?? original?.id) : null,
                 mode,
                 account,
                 target,
@@ -318,14 +459,15 @@ export default function Dashboard({
                 months: mode === "预付分摊" ? Number(months) : 0,
                 occurrence,
               },
-          undo,
+          undo: undo ?? editing?.id ?? null,
         }),
       );
       if (!undo) {
         view("日常记账");
         choose("");
         period(date.slice(0, 7));
-        filterBy("");
+        if (!editing || (filter && filter !== account && filter !== target))
+          filterBy("");
         query("");
         type("");
         select(account);
@@ -339,6 +481,17 @@ export default function Dashboard({
   return (
     <>
       {context}
+      {checking && (
+        <Reconcile
+          data={data}
+          initial={checking}
+          close={() => check("")}
+          done={(s) => {
+            set(s);
+            check("");
+          }}
+        />
+      )}
       <header>
         <div>
           <img src={bird} alt="" />
@@ -410,6 +563,8 @@ export default function Dashboard({
           )}
           {manual && (
             <Journal
+              initial={original}
+              replace={editing?.id}
               data={data}
               expense={expense}
               income={income}
@@ -430,8 +585,18 @@ export default function Dashboard({
             <div className="tools">
               <Button
                 size="large"
+                onClick={() => check(selected?.name ?? opening.rows[0].name)}
+              >
+                账户对账
+              </Button>
+              <Button
+                size="large"
                 disabled={busy}
-                onClick={() => journal(true)}
+                onClick={() => {
+                  edit(undefined);
+                  from(undefined);
+                  journal(true);
+                }}
               >
                 高级凭证
               </Button>
@@ -520,7 +685,7 @@ export default function Dashboard({
                     <input
                       type="search"
                       aria-label="搜索流水"
-                      placeholder="备注 / 分类 / 金额"
+                      placeholder="搜索流水"
                       value={search}
                       onChange={(e) => query(e.target.value)}
                     />
@@ -541,8 +706,19 @@ export default function Dashboard({
                     onChange={(e) => type(e.target.value)}
                   >
                     <option value="">全部类型</option>
-                    {[...modes, "高级凭证"].map((m) => (
+                    {[...modes, "退款", "高级凭证"].map((m) => (
                       <option key={m}>{m}</option>
+                    ))}
+                  </select>
+                  <select
+                    aria-label="流水排序"
+                    value={order}
+                    onChange={(e) => orderBy(Number(e.target.value))}
+                  >
+                    {sorts.map((label, i) => (
+                      <option key={label} value={i}>
+                        {label}
+                      </option>
                     ))}
                   </select>
                 </div>
@@ -561,119 +737,241 @@ export default function Dashboard({
                     </Button>
                   </div>
                 )}
-                <div className="line columns">
-                  <span>日期</span>
+                <div className={"line columns" + (selected ? " scoped" : "")}>
+                  <button onClick={() => orderBy(order === 0 ? 1 : 0)}>
+                    {order < 2 ? "时间" : "日期时间"}
+                    {order < 2 ? (order ? " ↑" : " ↓") : ""}
+                  </button>
                   <span>分类 / 类型</span>
                   <span>账户</span>
-                  <span>备注</span>
-                  <span>金额（元）</span>
+                  <span>{selected ? "交易后余额" : "备注"}</span>
+                  <button onClick={() => orderBy(order === 4 ? 5 : 4)}>
+                    金额{order >= 4 ? (order === 4 ? " ↓" : " ↑") : "（元）"}
+                  </button>
                   <span />
                 </div>
                 {!mode && error && <p role="alert">{error}</p>}
 
-                {shown.slice(0, limit).map((e) => {
+                {shown.slice(0, limit).map((e, index) => {
+                  const day = days.get(e.date)!;
+                  const movement = running.get(e.id);
+                  const left = BigInt(e.cents) - (refunded.get(e.id) ?? 0n);
+                  const locked =
+                    e.date.slice(0, 7) <= data.closed ||
+                    refunded.has(e.id) ||
+                    lockedParents.has(e.id);
+                  const refund = e.mode === "退款";
+                  const delta = movement?.delta;
+                  const checked = selected && checkedIds.has(e.id);
+
                   const i = modes.indexOf(e.mode),
                     Icon =
                       (i < 2 && i >= 0 ? symbols.get(e.target) : undefined) ??
                       icons[i] ??
                       Wallet;
                   return (
-                    <div className="line" key={e.id}>
-                      <time dateTime={e.date}>
-                        {month ? e.date.slice(5) : e.date}
-                      </time>
-                      <div className="category">
-                        <div className={"symbol s" + i}>
-                          <Icon size={17} />
+                    <Fragment key={e.id}>
+                      {order < 2 && shown[index - 1]?.date !== e.date && (
+                        <div className="day-title">
+                          <strong>
+                            {e.date}
+                            {" · "}
+                            {new Date(e.date + "T12:00:00").toLocaleDateString(
+                              "zh-CN",
+                              { weekday: "short" },
+                            )}
+                          </strong>
+                          <span>
+                            {day.income !== 0n &&
+                              "收入 " + money(day.income) + "　"}
+                            支出 {money(day.expense)}
+                          </span>
                         </div>
-                        <strong>{i >= 0 && i < 2 ? e.target : e.mode}</strong>
-                      </div>
-                      <div>
-                        {e.account}
-                        {i >= 2
-                          ? " · " +
-                            (e.mode === "预付分摊" || e.mode === "跨期收入"
-                              ? e.category
-                              : e.target)
-                          : ""}
-                        {e.mode === "偿还贷款" &&
-                          " · 利息 " + money(BigInt(e.interest))}
-                        {e.mode === "跨期收入" &&
-                          " · 归属 " +
-                            entries.find((x) => x.parent === e.id)?.date}
-                        {e.mode === "预付分摊" &&
-                          " · " +
-                            entries.filter((x) => x.parent === e.id).length +
-                            " 期"}
-                      </div>
-                      <div className="detail">
-                        {e.note || "—"}
-                        {e.quantity && (
-                          <p>
-                            {decimal(BigInt(e.quantity))}{" "}
-                            {
-                              data.holdings?.[
-                                opening.rows.findIndex(
-                                  (a) => a.name === e.target,
-                                )
-                              ]?.unit
-                            }
-                          </p>
-                        )}
-                        {e.mode === "高级凭证" && (
-                          <details>
-                            <summary>查看 {e.lines.length} 条分录</summary>
-                            {e.lines.map(([a, k, n], j) => (
-                              <p key={j}>
-                                {BigInt(n) > 0n ? "借" : "贷"} · {k} · {a}　
-                                {money(BigInt(n) > 0n ? BigInt(n) : -BigInt(n))}
-                              </p>
-                            ))}
-                          </details>
-                        )}
-                        {!!e.allocation.length && (
-                          <p>
-                            抵扣：
-                            {e.allocation
-                              .map(
-                                ([label, n]) => label + " " + money(BigInt(n)),
-                              )
-                              .join("、")}
-                          </p>
-                        )}
-                      </div>
-                      <strong className={["red", "green"][i]}>
-                        {e.mode === "资产估值"
-                          ? e.lines[0][1] === "净资产"
-                            ? "−"
-                            : "+"
-                          : ["−", "+"][i]}
-                        {money(BigInt(e.cents))}
-                      </strong>
-                      <Button
-                        type="text"
-                        title="撤销流水"
-                        disabled={busy}
-                        onClick={() =>
-                          modal.confirm({
-                            title: "撤销这笔" + e.mode + "？",
-                            content:
-                              e.date +
-                              "　" +
-                              e.account +
-                              " · " +
-                              e.target +
-                              "　¥" +
-                              money(BigInt(e.cents)),
-                            okText: "确认撤销",
-                            cancelText: "取消",
-                            onOk: () => save(e.id),
-                          })
+                      )}
+                      <div
+                        className={"line" + (selected ? " scoped" : "")}
+                        title={
+                          e.recorded ? "记账时间 " + e.recorded : undefined
                         }
                       >
-                        <Undo2 size={15} />
-                      </Button>
-                    </div>
+                        <time dateTime={e.date}>
+                          {order >= 2 && (
+                            <div>{month ? e.date.slice(5) : e.date}</div>
+                          )}
+                          {e.clock || <span title="未记录交易时间">—</span>}
+                          {checked && <p className="green">已核对</p>}
+                        </time>
+                        <div className="category">
+                          <div className={"symbol s" + i}>
+                            <Icon size={17} />
+                          </div>
+                          <strong>{i >= 0 && i < 2 ? e.target : e.mode}</strong>
+                        </div>
+                        <div>
+                          {e.account}
+                          {refund && " · " + e.target + " #" + e.refund_of}
+                          {refunded.has(e.id) && (
+                            <p>已退 {money(refunded.get(e.id)!)}</p>
+                          )}
+                          {selected && e.note && <p>{e.note}</p>}
+                          {i >= 2
+                            ? " · " +
+                              (e.mode === "预付分摊" || e.mode === "跨期收入"
+                                ? e.category
+                                : e.target)
+                            : ""}
+                          {e.mode === "偿还贷款" &&
+                            " · 利息 " + money(BigInt(e.interest))}
+                          {e.mode === "跨期收入" &&
+                            " · 归属 " +
+                              entries.find((x) => x.parent === e.id)?.date}
+                          {e.mode === "预付分摊" &&
+                            " · " +
+                              entries.filter((x) => x.parent === e.id).length +
+                              " 期"}
+                        </div>
+                        <div className="detail">
+                          {movement ? (
+                            <strong>{money(movement.balance)}</strong>
+                          ) : (
+                            e.note || "—"
+                          )}
+                          {e.quantity && (
+                            <p>
+                              {decimal(BigInt(e.quantity))}{" "}
+                              {
+                                data.holdings?.[
+                                  opening.rows.findIndex(
+                                    (a) => a.name === e.target,
+                                  )
+                                ]?.unit
+                              }
+                            </p>
+                          )}
+                          {e.mode === "高级凭证" && (
+                            <details>
+                              <summary>查看 {e.lines.length} 条分录</summary>
+                              {e.lines.map(([a, k, n], j) => (
+                                <p key={j}>
+                                  {BigInt(n) > 0n ? "借" : "贷"} · {k} · {a}　
+                                  {money(
+                                    BigInt(n) > 0n ? BigInt(n) : -BigInt(n),
+                                  )}
+                                </p>
+                              ))}
+                            </details>
+                          )}
+                          {!!e.allocation.length && (
+                            <p>
+                              抵扣：
+                              {e.allocation
+                                .map(
+                                  ([label, n]) =>
+                                    label + " " + money(BigInt(n)),
+                                )
+                                .join("、")}
+                            </p>
+                          )}
+                        </div>
+                        <strong
+                          className={
+                            delta !== undefined
+                              ? delta < 0n
+                                ? "red"
+                                : "green"
+                              : refund
+                                ? "green"
+                                : ["red", "green"][i]
+                          }
+                        >
+                          {delta !== undefined
+                            ? (delta > 0n ? "+" : "") + money(delta)
+                            : (refund
+                                ? "+"
+                                : e.mode === "资产估值"
+                                  ? e.lines[0][1] === "净资产"
+                                    ? "−"
+                                    : "+"
+                                  : (["−", "+"][i] ?? "")) +
+                              money(BigInt(e.cents))}
+                        </strong>
+                        <div className="entry-actions">
+                          <Button
+                            type="text"
+                            title={locked ? "已结账或有关联退款" : "编辑流水"}
+                            aria-label="编辑流水"
+                            disabled={busy || locked}
+                            onClick={() => populate(e)}
+                          >
+                            <Pencil size={15} />
+                          </Button>
+                          <Dropdown
+                            trigger={["click"]}
+                            menu={{
+                              items: [
+                                ...(!refund
+                                  ? [
+                                      {
+                                        key: "copy",
+                                        label: "复制记账",
+                                        icon: <Copy size={15} />,
+                                        onClick: () => populate(e, true),
+                                      },
+                                    ]
+                                  : []),
+                                ...(e.mode === "支出" && left > 0n
+                                  ? [
+                                      {
+                                        key: "refund",
+                                        label: "登记退款",
+                                        icon: <Undo2 size={15} />,
+                                        onClick: () => {
+                                          open();
+                                          from(e);
+                                          choose("退款");
+                                          fill(numeric(String(left)));
+                                          write(e.note);
+                                        },
+                                      },
+                                    ]
+                                  : []),
+                                {
+                                  key: "remove",
+                                  label: "撤销流水",
+                                  danger: true,
+                                  disabled: locked,
+                                  icon: <Trash2 size={15} />,
+                                  onClick: () => {
+                                    modal.confirm({
+                                      title: "撤销这笔" + e.mode + "？",
+                                      content:
+                                        e.date +
+                                        "　" +
+                                        e.account +
+                                        " · " +
+                                        e.target +
+                                        "　¥" +
+                                        money(BigInt(e.cents)),
+                                      okText: "确认撤销",
+                                      cancelText: "取消",
+                                      onOk: () => save(e.id),
+                                    });
+                                  },
+                                },
+                              ],
+                            }}
+                          >
+                            <Button
+                              type="text"
+                              aria-label="更多操作"
+                              disabled={busy}
+                            >
+                              <Ellipsis size={17} />
+                            </Button>
+                          </Dropdown>
+                        </div>
+                      </div>
+                    </Fragment>
                   );
                 })}
                 {shown.length === 0 && (
@@ -754,8 +1052,7 @@ export default function Dashboard({
                             debts.includes(a.kind) || a.value < 0n ? "red" : ""
                           }
                         >
-                          {debts.includes(a.kind) ? "欠 " : ""}
-                          {money(a.value)}
+                          {displayBalance(a)}
                         </strong>
                       </div>
                     ))}
@@ -771,7 +1068,15 @@ export default function Dashboard({
       </main>
       <Modal
         open={!!mode}
-        title="记一笔"
+        title={
+          editing
+            ? "编辑流水"
+            : mode === "退款"
+              ? "登记退款"
+              : original
+                ? "复制记账"
+                : "记一笔"
+        }
         footer={null}
         width={580}
         maskClosable={false}
@@ -792,28 +1097,42 @@ export default function Dashboard({
             if (!busy) save();
           }}
         >
-          <div className="modes">
-            {modes.map((m) => (
-              <Button
-                key={m}
-                type={mode === m ? "primary" : "default"}
-                onClick={() => {
-                  if (m !== mode) {
-                    setUnits("");
-                    setBuyPrice("");
-                    if (holding || m === "资产估值") fill("");
-                  }
-                  choose(m);
-                  rate("");
-                  attribute("");
-                  to("");
-                  fail("");
-                }}
-              >
-                {m}
-              </Button>
-            ))}
-          </div>
+          {mode === "退款" ? (
+            <p>
+              原路退回 {account} · {target}　原支出 #
+              {editing?.refund_of ?? original?.id}
+              {!editing &&
+                original &&
+                "　可退 " +
+                  money(
+                    BigInt(original.cents) - (refunded.get(original.id) ?? 0n),
+                  ) +
+                  " 元"}
+            </p>
+          ) : (
+            <div className="modes">
+              {modes.map((m) => (
+                <Button
+                  key={m}
+                  type={mode === m ? "primary" : "default"}
+                  onClick={() => {
+                    if (m !== mode) {
+                      setUnits("");
+                      setBuyPrice("");
+                      if (holding || m === "资产估值") fill("");
+                    }
+                    choose(m);
+                    rate("");
+                    attribute("");
+                    to("");
+                    fail("");
+                  }}
+                >
+                  {m}
+                </Button>
+              ))}
+            </div>
+          )}
           <input
             id="amount"
             aria-label={
@@ -852,29 +1171,30 @@ export default function Dashboard({
               ))}
             </div>
           )}
-          <label>
-            {valuation
-              ? "估值账户"
-              : isIncome || mode === "投资赎回"
-                ? "收款账户"
-                : "付款账户"}
-            <select
-              value={account}
-              onChange={(e) => {
-                if (valuation) fill("");
-                select(e.target.value);
-                if (!category) to("");
-              }}
-            >
-              {sources.map((a) => (
-                <option key={a.name} value={a.name}>
-                  {a.name} · {a.kind === "信用卡" ? "欠 " : ""}
-                  {money(a.value)}
-                </option>
-              ))}
-            </select>
-          </label>
-          {!category && !valuation && (
+          {mode !== "退款" && (
+            <label>
+              {valuation
+                ? "估值账户"
+                : isIncome || mode === "投资赎回"
+                  ? "收款账户"
+                  : "付款账户"}
+              <select
+                value={account}
+                onChange={(e) => {
+                  if (valuation) fill("");
+                  select(e.target.value);
+                  if (!category) to("");
+                }}
+              >
+                {sources.map((a) => (
+                  <option key={a.name} value={a.name}>
+                    {a.name} · {displayBalance(a)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {mode !== "退款" && !category && !valuation && (
             <label>
               {mode === "转账"
                 ? "转入账户"
@@ -957,6 +1277,26 @@ export default function Dashboard({
               onChange={(e) => when(e.target.value)}
             />
           </label>
+          <div className="clock-tools">
+            <label>
+              交易时间
+              <input
+                type="time"
+                aria-label="交易时间"
+                value={clock}
+                onChange={(e) => time(e.target.value)}
+              />
+            </label>
+            {["现在", "早餐", "午餐", "晚餐"].map((t, i) => (
+              <Button
+                key={t}
+                size="small"
+                onClick={() => time([nowTime(), "08:00", "12:00", "18:00"][i])}
+              >
+                {t}
+              </Button>
+            ))}
+          </div>
           {mode === "偿还贷款" && (
             <label>
               其中利息
@@ -1026,7 +1366,7 @@ export default function Dashboard({
             block
             size="large"
           >
-            保存　{shortcut} S
+            {editing ? "保存修改" : "保存"}　{shortcut} S
           </Button>
         </form>
       </Modal>

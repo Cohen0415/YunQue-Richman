@@ -124,3 +124,18 @@ assert.equal(pdf.getPageCount(), 4);
 assert.match(pdf.getTitle(), /2025-01/);
 assert.ok(pdf.getPages().every((p) => p.getWidth() > p.getHeight()));
 console.log("通过：PDF 长名称、多页和合并报表");
+
+const refundCase = structuredClone(data);
+refundCase.entries.push({
+  mode:"退款", category:"食品", date:"2025-02-10", cents:"18",
+  lines:[["银行","银行","18"],["食品","支出","-18"]],
+});
+for (const paid of [true,false]) {
+ const before=report(data,"2025-02",paid,"2025-02-28");
+ const after=report(refundCase,"2025-02",paid,"2025-02-28");
+ assert.deepEqual(after.issues,[]);
+ assert.equal(after.incoming,before.incoming);
+ assert.equal(after.out,before.out-18n);
+ assert.equal(after.endCash,before.endCash+18n);
+}
+console.log("通过：退款冲减支出、现金流和双口径报表核对");

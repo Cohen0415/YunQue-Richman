@@ -12,7 +12,7 @@ type Summary = {
   version: string;
   created: string;
   backup: string | null;
-  settings: { theme: string; guide: boolean };
+  settings: { theme: string; guide: boolean; order: number };
 };
 function readFile(file: File) {
   return new Promise<string>((resolve, reject) => {
@@ -74,6 +74,7 @@ function TransferDialog({
     lock(true);
     try {
       const settings = {
+        order: Number(localStorage.getItem("yunque.order")) || 0,
         theme: localStorage.getItem("yunque.theme") ?? "#136b57",
         guide: localStorage.getItem("yunque.guide.seen") === "1",
       };
@@ -105,6 +106,7 @@ function TransferDialog({
             : "已导入，可以打开账本了。",
         );
         try {
+          localStorage.setItem("yunque.order", String(info.settings.order));
           localStorage.setItem("yunque.theme", info.settings.theme);
           localStorage.setItem(
             "yunque.guide.seen",
