@@ -1,3 +1,4 @@
+import { isMac } from "./platform";
 import Transfer from "./Transfer";
 import { useState } from "react";
 import { Button, Modal, Progress, Alert } from "antd";
@@ -193,7 +194,9 @@ export default function Help({ first = false }: { first?: boolean }) {
                     }
                   />
                   <p>
-                    验证签名并备份已有账本后，云雀将退出并运行安装程序。请先保存修改。免安装版也会转为安装使用。
+                    {isMac
+                      ? "请先保存修改。验证签名并备份已有账本后，云雀将更新并重新启动。"
+                      : "验证签名并备份已有账本后，云雀将退出并运行安装程序。请先保存修改。免安装版也会转为安装使用。"}
                   </p>
                   {busy === "install" ? (
                     <div role="status">

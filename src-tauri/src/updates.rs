@@ -7,7 +7,12 @@ use tauri_plugin_updater::{Update, UpdaterExt};
 pub struct Pending(Mutex<Option<Update>>);
 
 fn installer_url(version: &str) -> String {
-    format!("https://github.com/Cohen0415/YunQue-Richman/releases/download/v{version}/YunQue-Richman-windows-x64-setup.exe")
+    let file = if cfg!(target_os = "macos") {
+        "YunQue-Richman-macos-universal.app.tar.gz"
+    } else {
+        "YunQue-Richman-windows-x64-setup.exe"
+    };
+    format!("https://github.com/Cohen0415/YunQue-Richman/releases/download/v{version}/{file}")
 }
 
 #[tauri::command]
@@ -93,5 +98,8 @@ pub async fn install_update(
     }
     update
         .install(bytes)
-        .map_err(|_| "无法启动安装程序，请重新下载安装包。".into())
+        .map_err(|_| "无法安装更新，请重新下载安装包。".to_string())?;
+    #[cfg(target_os = "macos")]
+    app.request_restart();
+    Ok(())
 }

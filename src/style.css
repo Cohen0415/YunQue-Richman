@@ -6,7 +6,7 @@ body {
   background: color-mix(in srgb, var(--primary) 4%, white);
   color: var(--ink);
   font:
-    14px "Microsoft YaHei UI",
+    14px "Microsoft YaHei UI", -apple-system, "PingFang SC",
     sans-serif;
   font-variant-numeric: tabular-nums;
 }

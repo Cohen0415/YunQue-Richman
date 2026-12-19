@@ -1,3 +1,5 @@
+import MonthPicker from "./MonthPicker";
+import { isMac, shortcut } from "./platform";
 import { AssetOverview } from "./Assets";
 import { Holdings } from "./Holdings";
 import { decimal, micros, market, price } from "./positions";
@@ -150,7 +152,10 @@ export default function Dashboard({
   useEffect(() => {
     function key(e: KeyboardEvent) {
       if (
-        !e.ctrlKey ||
+        !(isMac ? e.metaKey : e.ctrlKey) ||
+        e.altKey ||
+        e.shiftKey ||
+        e.repeat ||
         structure ||
         document.querySelector(".help-dialog,.transfer-dialog,.password-dialog")
       )
@@ -361,11 +366,11 @@ export default function Dashboard({
               >
                 <ChevronLeft size={19} />
               </Button>
-              <input
-                aria-label="月份"
-                type="month"
+              <MonthPicker
+                label="月份"
+                allowAll
                 value={month}
-                onChange={(e) => period(e.target.value)}
+                change={period}
               />
               <Button
                 type="text"
@@ -428,7 +433,7 @@ export default function Dashboard({
                 disabled={busy}
               >
                 <Plus size={18} />
-                记一笔 <kbd>Ctrl N</kbd>
+                记一笔 <kbd>{shortcut} N</kbd>
               </Button>
             </div>
           )}
@@ -989,7 +994,7 @@ export default function Dashboard({
             block
             size="large"
           >
-            保存　Ctrl S
+            保存　{shortcut} S
           </Button>
         </form>
       </Modal>

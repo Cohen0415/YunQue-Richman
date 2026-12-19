@@ -1,4 +1,4 @@
-name: Windows
+name: Desktop
 
 on:
   push:
@@ -12,7 +12,7 @@ permissions:
   contents: read
 
 jobs:
-  verify:
+  windows:
     runs-on: windows-latest
     timeout-minutes: 60
     steps:
@@ -53,8 +53,58 @@ jobs:
             release/latest.json
           if-no-files-found: error
 
+  macos:
+    runs-on: macos-15
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
+      - run: node scripts/check-version.mjs
+      - run: npm ci
+      - run: npm test
+      - name: Build universal macOS app and disk image
+        shell: bash
+        env:
+          RELEASE_BUILD: ${{ github.ref_type == 'tag' && github.event_name == 'push' }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ github.ref_type == 'tag' && github.event_name == 'push' && secrets.TAURI_SIGNING_PRIVATE_KEY || '' }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ''
+        run: |
+          options=()
+          if [[ "$RELEASE_BUILD" == true ]]; then
+            : "${TAURI_SIGNING_PRIVATE_KEY:?Missing TAURI_SIGNING_PRIVATE_KEY}"
+            options+=(--config src-tauri/release.conf.json)
+          fi
+          npm run tauri -- build --target universal-apple-darwin --bundles app,dmg --ci "${options[@]}"
+          bundle=src-tauri/target/universal-apple-darwin/release/bundle
+          app="$bundle/macos/云雀记账.app"
+          codesign --verify --deep --strict "$app"
+          binary=$(plutil -extract CFBundleExecutable raw "$app/Contents/Info.plist")
+          lipo "$app/Contents/MacOS/$binary" -verify_arch arm64 x86_64
+          version=$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")
+          test "$version" = "$(node -p "require('./package.json').version")"
+          hdiutil verify "$bundle"/dmg/*.dmg
+          mkdir -p release
+          cp "$bundle"/dmg/*.dmg release/YunQue-Richman-macos-universal.dmg
+          if [[ "$RELEASE_BUILD" == true ]]; then
+            cp "$app.tar.gz" release/YunQue-Richman-macos-universal.app.tar.gz
+            node scripts/update-manifest.mjs "$app.tar.gz.sig" macos
+            cd release
+            shasum -a 256 *.dmg *.app.tar.gz > macos-checksums.txt
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-universal
+          path: release/
+          if-no-files-found: error
+
   publish:
-    needs: verify
+    needs: [windows, macos]
     if: github.ref_type == 'tag' && github.event_name == 'push'
     runs-on: ubuntu-latest
     permissions:
@@ -64,20 +114,33 @@ jobs:
         with:
           name: windows-x64
           path: release
-      - name: Publish Windows release
+      - uses: actions/download-artifact@v4
+        with:
+          name: macos-universal
+          path: release
+      - name: Publish desktop release
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
           cd release
-          tr -d '\r' < SHA256SUMS.txt | sha256sum --check -
+          cat SHA256SUMS.txt macos-checksums.txt | tr -d '\r' > combined.txt
+          mv combined.txt SHA256SUMS.txt
+          sha256sum --check SHA256SUMS.txt
+          jq -es --arg tag "$GITHUB_REF_NAME" '
+            select(length == 2 and (.[0].version == .[1].version) and ("v" + .[0].version == $tag))
+            | .[0] * {platforms: .[1].platforms}
+            | select(.platforms | keys == ["darwin-aarch64", "darwin-x86_64", "windows-x86_64"])
+          ' latest.json macos.json > combined.json
+          mv combined.json latest.json
+          dmg=YunQue-Richman-macos-universal.dmg
           installer=YunQue-Richman-windows-x64-setup.exe
           portable=YunQue-Richman-windows-x64-portable.zip
           base="https://github.com/$GH_REPO/releases/download/$GITHUB_REF_NAME"
-          echo "[下载安装包（Windows 64 位）]($base/$installer) · [下载免安装版]($base/$portable)" > notes.md
+          echo "[下载安装包（Windows 64 位）]($base/$installer) · [Windows 免安装版]($base/$portable) · [下载 Mac 通用版]($base/$dmg)" > notes.md
           printf '\n## 本次更新\n\n' >> notes.md
           jq -er '.notes | select(type == "string" and length > 0)' latest.json >> notes.md
           gh release create "$GITHUB_REF_NAME" --verify-tag --latest \
             --title "云雀记账 $GITHUB_REF_NAME" --notes-file notes.md \
-            "$installer" "$portable" SHA256SUMS.txt latest.json
+            "$installer" "$portable" "$dmg" YunQue-Richman-macos-universal.app.tar.gz SHA256SUMS.txt latest.json

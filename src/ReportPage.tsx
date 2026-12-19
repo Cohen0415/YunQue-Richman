@@ -1,3 +1,4 @@
+import MonthPicker from "./MonthPicker";
 import { Download, Printer } from "lucide-react";
 import { useState } from "react";
 import { Button, Modal, Dropdown, message as toast } from "antd";
@@ -152,16 +153,12 @@ export default function Reports({
       <div className="paper" style={{ minWidth: 0 }}>
         <section>
           <div className="tools report-controls">
-            <input
-              aria-label="选择期间"
-              type="month"
+            <MonthPicker
+              label="选择期间"
               min={data.opening.date.slice(0, 7)}
               max={today.slice(0, 7)}
               value={month}
-              onChange={(e) => {
-                if (e.target.validity.valid && e.target.value)
-                  period(e.target.value);
-              }}
+              change={period}
             />
             <select
               aria-label="期间范围"

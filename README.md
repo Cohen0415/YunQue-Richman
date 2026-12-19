@@ -17,20 +17,23 @@
 ## 快速使用
 
 <div align="center">
-  <a href="https://github.com/Cohen0415/YunQue-Richman/releases/latest/download/YunQue-Richman-windows-x64-setup.exe"><img src="docs/images/download-windows.svg" width="316" alt="下载 Windows 64 位安装包（推荐）"></a>
-  <p>Windows 64 位　·　简体中文　·　免费开源</p>
+  <a href="https://github.com/Cohen0415/YunQue-Richman/releases/latest/download/YunQue-Richman-windows-x64-setup.exe"><img src="docs/images/download-windows.svg" width="316" alt="下载 Windows 64 位安装包"></a>
+  <a href="https://github.com/Cohen0415/YunQue-Richman/releases/latest/download/YunQue-Richman-macos-universal.dmg"><img src="docs/images/download-macos.svg" width="316" alt="下载 macOS 通用版"></a>
+  <p>Windows 64 位　·　macOS 14+（Apple Silicon 和 Intel）　·　简体中文　·　免费开源</p>
   <p><a href="https://github.com/Cohen0415/YunQue-Richman/releases/latest/download/YunQue-Richman-windows-x64-portable.zip">下载免安装版 ZIP</a>　·　<a href="#development">从源码启动</a>　·　<a href="docs/guide.md">使用手册</a>　·　<a href="docs/sample-report.pdf">查看报表样例</a></p>
 </div>
 
-1. **安装并打开。** [下载安装包](https://github.com/Cohen0415/YunQue-Richman/releases/latest/download/YunQue-Richman-windows-x64-setup.exe)，双击运行，按提示完成安装，打开「云雀记账」。
+1. **安装并打开。** Windows 双击安装包，按提示完成安装。Mac 打开 DMG，把「云雀记账」拖入「应用程序」，再从那里打开。
 2. **填入起始余额。** 选择今天，填入银行卡、微信等账户余额。信用卡欠款也填正数，不用的账户留空，点击「确认建账」。
 3. **记第一笔。** 点击「记一笔」，输入 `36.50`，选择「餐饮」和付款账户，点击「保存」。首页会立即更新余额和本月支出。
 
-免安装版解压后直接打开 `云雀记账.exe`。两种版本共用本机账本。系统提示缺少 WebView2 时，安装 [Microsoft WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) 后重新打开。
+Mac 版尚未经过 Apple 公证。如首次打开被系统拦截，确认文件来自本项目后，在「系统设置 → 隐私与安全性」中点「仍要打开」。
+
+Windows 免安装版解压后直接打开 `云雀记账.exe`。两种版本共用本机账本。系统提示缺少 WebView2 时，安装 [Microsoft WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) 后重新打开。
 
 首次打开可跟随示例建账，也可直接跳过。进入「软件设置 → 关于云雀」可回看引导、查看版本和检查更新。
 
-**常用快捷键**　<kbd>Ctrl</kbd> + <kbd>N</kbd> 新建记账　·　<kbd>Ctrl</kbd> + <kbd>S</kbd> 保存
+**常用快捷键**　<kbd>Ctrl</kbd> + <kbd>N</kbd> 新建记账　·　<kbd>Ctrl</kbd> + <kbd>S</kbd> 保存。Mac 将 Ctrl 换成 ⌘。
 
 ## 核心功能介绍
 
@@ -54,9 +57,9 @@
 
 ### 数据与备份
 
-**换电脑时**，在旧电脑点「软件设置 → 导入与导出 → 换机迁移」，设置迁移密码，导出加密的 `.yunque` 文件。复制到新电脑，在首次引导点「导入已有账本」，输入密码，核对后确认。已有账本可从「换机迁移 → 导入」进入，导入会先备份再替换，不合并。
+**换电脑时**（支持 Windows 与 Mac 互迁），在旧电脑点「软件设置 → 导入与导出 → 换机迁移」，设置迁移密码，导出加密的 `.yunque` 文件。复制到新电脑，在首次引导点「导入已有账本」，输入密码，核对后确认。已有账本可从「换机迁移 → 导入」进入，导入会先备份再替换，不合并。
 
-账本位于 `%APPDATA%\cn.yunque.richman\ledger.db`。在「软件设置 → 账本备份」点击「立即备份」，可生成独立的 SQLite 副本。恢复前会检查备份，并自动保存一份当前账本。建议定期将副本复制到另一块磁盘。
+Windows 账本位于 `%APPDATA%\cn.yunque.richman\ledger.db`，Mac 位于 `~/Library/Application Support/cn.yunque.richman/ledger.db`。在「软件设置 → 账本备份」点击「立即备份」，可生成独立的 SQLite 副本。恢复前会检查备份，并自动保存一份当前账本。建议定期将副本复制到另一块磁盘。
 
 启动密码由每台电脑单独设置，不加密本地数据库、SQLite 备份或报表。换机文件使用独立的迁移密码加密。[详细使用手册](docs/guide.md)
 
@@ -89,11 +92,11 @@
 <a id="development"></a>
 ### 从源码启动
 
-只想记账？[直接下载 Windows 安装包](https://github.com/Cohen0415/YunQue-Richman/releases/latest/download/YunQue-Richman-windows-x64-setup.exe) 即可。以下步骤适合希望本地编译或修改代码的用户。
+只想记账？[下载对应系统的安装包](#快速使用)。
 
-项目使用 Tauri 2、React、TypeScript、Rust 和 SQLite。Windows 开发环境需要 Node.js 24+、Rust MSVC、Visual Studio C++ 构建工具及 WebView2 Runtime。可参考 [Tauri 环境准备](https://v2.tauri.app/start/prerequisites/)。
+项目使用 Tauri 2、React、TypeScript、Rust 和 SQLite。Windows 开发环境需要 Node.js 24+、Rust MSVC、Visual Studio C++ 构建工具及 WebView2 Runtime。Mac 需要 Node.js 24+、Rust 和 Xcode 命令行工具（`xcode-select --install`）。可参考 [Tauri 环境准备](https://v2.tauri.app/start/prerequisites/)。
 
-[下载源码 ZIP](https://github.com/Cohen0415/YunQue-Richman/archive/refs/heads/main.zip)，解压后在包含 `package.json` 的目录打开 PowerShell，执行：
+[下载源码 ZIP](https://github.com/Cohen0415/YunQue-Richman/archive/refs/heads/main.zip)，解压后在包含 `package.json` 的目录打开终端，执行：
 
 ```powershell
 npm ci
@@ -107,7 +110,8 @@ npm run desktop
 | `npm test` | 在测试账本上验证记账、迁移、恢复、跨期报表和 PDF 分页 |
 | `npm run build` | 检查 TypeScript 并构建前端 |
 | `npm run tauri -- build --no-bundle` | 构建独立程序，输出至 `src-tauri/target/release/` |
-| `npm run tauri -- build --bundles nsis` | 构建中文安装包，输出至 `src-tauri/target/release/bundle/nsis/` |
+| `npm run tauri -- build --bundles nsis` | 在 Windows 构建中文安装包，输出至 `src-tauri/target/release/bundle/nsis/` |
+| `npm run tauri -- build --bundles app,dmg` | 在 Mac 构建当前架构的应用程序和 DMG |
 
 [历史版本与校验文件](https://github.com/Cohen0415/YunQue-Richman/releases) · [更新日志](CHANGELOG.md)
 

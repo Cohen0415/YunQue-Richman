@@ -5,7 +5,10 @@ import assert from "node:assert/strict";
 const path = (name) => new URL("../" + name, import.meta.url);
 const read = (name) => readFileSync(path(name), "utf8");
 const { version, plugins } = JSON.parse(read("src-tauri/tauri.conf.json"));
-const installer = "YunQue-Richman-windows-x64-setup.exe";
+const mac = process.argv[3] === "macos";
+const installer = mac
+  ? "YunQue-Richman-macos-universal.app.tar.gz"
+  : "YunQue-Richman-windows-x64-setup.exe";
 const signature = readFileSync(process.argv[2], "utf8").trim();
 
 // Check the actual release bytes against the public key embedded in the app.
@@ -43,7 +46,9 @@ assert.ok(
 );
 
 assert.ok(
-  trusted.endsWith(`file:云雀记账_${version}_x64-setup.exe`),
+  trusted.endsWith(
+    mac ? "file:云雀记账.app.tar.gz" : `file:云雀记账_${version}_x64-setup.exe`,
+  ),
   "签名版本不匹配",
 );
 const notes = read("CHANGELOG.md")
@@ -62,9 +67,14 @@ const manifest = {
   version,
   notes,
   pub_date: new Date().toISOString(),
-  platforms: { "windows-x86_64": { signature, url } },
+  platforms: mac
+    ? {
+        "darwin-aarch64": { signature, url },
+        "darwin-x86_64": { signature, url },
+      }
+    : { "windows-x86_64": { signature, url } },
 };
 writeFileSync(
-  path("release/latest.json"),
+  path(mac ? "release/macos.json" : "release/latest.json"),
   JSON.stringify(manifest, null, 2) + "\n",
 );

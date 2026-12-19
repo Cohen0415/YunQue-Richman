@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="316" height="60" viewBox="0 0 316 60" role="img" aria-label="下载 macOS 通用安装包">
+  <rect width="316" height="60" rx="12" fill="#273642"/>
+  <g fill="white">
+    <rect x="21" y="19" width="26" height="17" rx="2" fill="none" stroke="white" stroke-width="2"/>
+    <path d="M18 39h32l-3 3H21z"/>
+    <text x="60" y="37" font-size="19" font-weight="600" font-family="Segoe UI, Microsoft YaHei, sans-serif">下载 macOS 通用版</text>
+  </g>
+  <path d="M280 19v16m-7-7 7 7 7-7m-17 8v5h20v-5" stroke="white" fill="none" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

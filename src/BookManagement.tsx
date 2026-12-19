@@ -1,3 +1,4 @@
+import MonthPicker from "./MonthPicker";
 import WorkspaceNav from "./WorkspaceNav";
 import {
   Wallet,
@@ -221,16 +222,12 @@ export default function BookManagement({
             </h2>
             <p>结账会锁定所选月及之前的凭证和期初余额。</p>
             <div className="period-actions">
-              <input
-                aria-label="选择期间"
-                type="month"
+              <MonthPicker
+                label="选择期间"
                 min={data.opening.date.slice(0, 7)}
                 max={today.slice(0, 7)}
                 value={month}
-                onChange={(e) => {
-                  if (e.target.validity.valid && e.target.value)
-                    period(e.target.value);
-                }}
+                change={period}
               />
               <Button
                 disabled={busy || !!issues.length || month <= data.closed}
