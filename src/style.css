@@ -2,6 +2,7 @@
   box-sizing: border-box;
 }
 body {
+  margin: 0;
   background: color-mix(in srgb, var(--primary) 4%, white);
   color: var(--ink);
   font:
@@ -13,12 +14,12 @@ header {
   background: white;
   border-bottom: 1px solid #e3eae6;
 }
-header div,
+header > div,
 main {
-  width: min(1120px, 92%);
+  width: calc(100% - 2 * clamp(24px, 3.5vw, 100px));
   margin: auto;
 }
-header div,
+header > div,
 small,
 h2,
 label,
@@ -29,7 +30,7 @@ article div {
   align-items: center;
   gap: 9px;
 }
-header div {
+header > div {
   height: 68px;
   font-weight: 700;
   font-size: 19px;
@@ -37,15 +38,55 @@ header div {
 img {
   width: 33px;
 }
-header > div > span {
-  border-left: 1px solid #d8dfdb;
-  margin-left: 10px;
-  padding-left: 20px;
-  font-size: 14px;
-  color: var(--muted);
-  font-weight: 400;
+header > div > button,
+.setup-tools {
+  margin-left: auto;
 }
-header small,
+.primary-nav,
+.setup-tools {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.primary-nav {
+  height: 100%;
+  margin-left: clamp(24px, 3vw, 60px);
+}
+.primary-nav button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 100%;
+  padding: 0 15px;
+  font-weight: 500;
+  font-family: inherit;
+  font-size: 15px;
+  border: none;
+  border-bottom: 3px solid transparent;
+  background: none;
+  cursor: pointer;
+  color: var(--muted);
+}
+.primary-nav button:hover {
+  background: var(--tint);
+}
+.primary-nav button[aria-current] {
+  border-color: var(--primary);
+  color: var(--primary);
+  font-weight: 700;
+}
+.account-actions {
+  display: flex;
+  flex-direction: row-reverse;
+  gap: 12px;
+}
+.account-actions .ant-btn-default {
+  flex: 0 0 32%;
+  border-color: #bccac6;
+}
+.account-actions .ant-btn-primary {
+  flex: 1;
+}
 h2 button {
   margin-left: auto;
 }
@@ -71,7 +112,7 @@ p {
 }
 .layout {
   display: grid;
-  grid-template-columns: 1fr 31%;
+  grid-template-columns: minmax(0, 1fr) clamp(310px, 31%, 620px);
   gap: 24px;
   align-items: start;
 }
@@ -169,7 +210,7 @@ aside {
   color: var(--highlight);
   padding: 25px;
 }
-b {
+.hero b {
   display: block;
   color: white;
   font-size: clamp(20px, 2.4vw, 32px);

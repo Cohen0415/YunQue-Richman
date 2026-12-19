@@ -5,8 +5,8 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { Button, ConfigProvider, Popover } from "antd";
-import { Check, Palette } from "lucide-react";
+import { ConfigProvider } from "antd";
+import { Check } from "lucide-react";
 import "./theme.css";
 
 const colors = [
@@ -60,32 +60,20 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 export function ThemePicker() {
   const { color, choose } = useContext(Theme);
   return (
-    <Popover
-      trigger="click"
-      placement="bottomRight"
-      title="主题色"
-      content={
-        <div className="theme-options" role="group" aria-label="主题色">
-          {colors.map(([name, hex]) => (
-            <button
-              type="button"
-              key={hex}
-              aria-pressed={color === hex}
-              onClick={() => choose(hex)}
-            >
-              <span style={{ backgroundColor: hex }}>
-                {color === hex && <Check size={16} strokeWidth={3} />}
-              </span>
-              {name}
-            </button>
-          ))}
-        </div>
-      }
-    >
-      <Button type="text" aria-label="切换主题色" title="切换主题色">
-        <Palette color={color} size={18} />
-        主题色
-      </Button>
-    </Popover>
+    <div className="theme-options" role="group" aria-label="主题色">
+      {colors.map(([name, hex]) => (
+        <button
+          type="button"
+          key={hex}
+          aria-pressed={color === hex}
+          onClick={() => choose(hex)}
+        >
+          <span style={{ backgroundColor: hex }}>
+            {color === hex && <Check size={16} strokeWidth={3} />}
+          </span>
+          {name}
+        </button>
+      ))}
+    </div>
   );
 }

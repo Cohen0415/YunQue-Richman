@@ -1,14 +1,16 @@
 import { AssetOverview } from "./Assets";
 import { Holdings } from "./Holdings";
 import { decimal, micros, market, price } from "./positions";
-import { ThemePicker } from "./Theme";
-import Help from "./Help";
+import SettingsPage from "./SettingsPage";
 import { useState, useEffect } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { Button, Modal, Empty } from "antd";
 import {
   Plus,
-  ShieldCheck,
+  LayoutDashboard,
+  ChartNoAxesCombined,
+  BookOpen,
+  Settings,
   Wallet,
   ArrowUpRight,
   ArrowDownLeft,
@@ -19,6 +21,7 @@ import {
 import { money, parse, assets, debts, today } from "./model";
 import bird from "../src-tauri/icons/icon.png";
 import "./dashboard.css";
+import "./workspace.css";
 
 const modes = [
   "支出",
@@ -50,16 +53,28 @@ const income = ["工资", "奖金", "投资收益", "租金", "利息", "分红"
 import { automatic, report, type State } from "./reports";
 import BookManagement from "./BookManagement";
 import Reports from "./ReportPage";
-import { LockButtons } from "./Protection";
+import { QuickLock } from "./Protection";
 import Journal from "./Journal";
 import Budget from "./Budget";
 import Trend from "./Trend";
-export default function Dashboard({ onEdit }: { onEdit: () => void }) {
+const pages = {
+  日常记账: LayoutDashboard,
+  财务报表: ChartNoAxesCombined,
+  账本管理: BookOpen,
+  软件设置: Settings,
+};
+export type Page = keyof typeof pages;
+export default function Dashboard({
+  onEdit,
+  page,
+  view,
+}: {
+  onEdit: () => void;
+  page: Page;
+  view: (page: Page) => void;
+}) {
   const [data, set] = useState<State>();
   const [manual, journal] = useState(false);
-  const [page, view] = useState<"日常记账" | "财务报表" | "账本管理">(
-    "日常记账",
-  );
   const [interest, rate] = useState("");
   const [months, spread] = useState("12");
   const [occurrence, attribute] = useState("");
@@ -97,7 +112,10 @@ export default function Dashboard({ onEdit }: { onEdit: () => void }) {
   }
   useEffect(() => {
     function key(e: KeyboardEvent) {
-      if (!e.ctrlKey || document.querySelector(".help-dialog,.transfer-dialog"))
+      if (
+        !e.ctrlKey ||
+        document.querySelector(".help-dialog,.transfer-dialog,.password-dialog")
+      )
         return;
       if (e.key.toLowerCase() === "n" && !manual && !mode && data && !busy) {
         e.preventDefault();
@@ -261,30 +279,35 @@ export default function Dashboard({ onEdit }: { onEdit: () => void }) {
       <header>
         <div>
           <img src={bird} alt="" />
-          云雀记账<span>个人账本</span>
-          {(["日常记账", "财务报表", "账本管理"] as const).map((item) => (
-            <Button
-              key={item}
-              type={page === item ? "primary" : "text"}
-              onClick={() => view(item)}
-            >
-              {item}
-            </Button>
-          ))}
-          <small>
-            <ShieldCheck size={16} />
-            本地离线
-          </small>
-          <ThemePicker />
-          <Help />
-          <LockButtons />
+          云雀记账
+          <nav className="primary-nav" aria-label="主导航">
+            {(Object.keys(pages) as Page[]).map((item) => {
+              const Icon = pages[item];
+              return (
+                <button
+                  key={item}
+                  aria-current={page === item ? "page" : undefined}
+                  onClick={() => {
+                    view(item);
+                    window.scrollTo(0, 0);
+                  }}
+                >
+                  <Icon size={17} />
+                  {item}
+                </button>
+              );
+            })}
+          </nav>
+          <QuickLock />
         </div>
       </header>
       <main className="dash">
         <div className="intro">
           <div>
             <h1>{page === "日常记账" ? "财务概览" : page}</h1>
-            <p>起账于 {opening.date}　·　人民币（元）</p>
+            {page !== "软件设置" && (
+              <p>起账于 {opening.date}　·　人民币（元）</p>
+            )}
           </div>
           {manual && (
             <Journal
@@ -325,8 +348,11 @@ export default function Dashboard({ onEdit }: { onEdit: () => void }) {
             </div>
           )}
         </div>
-        {page === "账本管理" ? (
+        {page === "软件设置" ? (
+          <SettingsPage data={data} />
+        ) : page === "账本管理" ? (
           <BookManagement
+            edit={onEdit}
             data={data}
             set={set}
             initial={month || today.slice(0, 7)}
@@ -538,62 +564,66 @@ export default function Dashboard({ onEdit }: { onEdit: () => void }) {
                   )}
                 </section>
               </div>
-              <aside>
-                <div className="summary">
-                  <div className="hero">
-                    当前净资产（元）<b>{money(total - debt)}</b>
+              <aside className="overview-side">
+                <div>
+                  <div className="summary">
+                    <div className="hero">
+                      当前净资产（元）<b>{money(total - debt)}</b>
+                    </div>
+                    <article>
+                      <div>
+                        总资产<strong>{money(total)}</strong>
+                      </div>
+                      <div>
+                        总负债<strong>{money(debt)}</strong>
+                      </div>
+                      <div>
+                        可用现金<strong>{money(sum(cash))}</strong>
+                      </div>
+                    </article>
+                    <Trend data={data} value={total - debt} />
                   </div>
-                  <article>
-                    <div>
-                      总资产<strong>{money(total)}</strong>
-                    </div>
-                    <div>
-                      总负债<strong>{money(debt)}</strong>
-                    </div>
-                    <div>
-                      可用现金<strong>{money(sum(cash))}</strong>
-                    </div>
-                  </article>
-                  <Trend data={data} value={total - debt} />
-                </div>
-                <Holdings
-                  data={data}
-                  estimate={(name) => {
-                    open();
-                    choose("资产估值");
-                    select(name);
-                  }}
-                />
-                {month && month >= opening.date.slice(0, 7) && (
-                  <Budget
-                    key={month}
-                    month={month}
+                  <Holdings
                     data={data}
-                    categories={expense}
+                    estimate={(name) => {
+                      open();
+                      choose("资产估值");
+                      select(name);
+                    }}
                   />
-                )}
-                <section>
-                  <h2>
-                    <Wallet size={19} />
-                    当前余额
-                  </h2>
-                  {accounts.map((a) => (
-                    <div className="balance" key={a.name}>
-                      <span>{a.name}</span>
-                      <strong
-                        className={
-                          debts.includes(a.kind) || a.value < 0n ? "red" : ""
-                        }
-                      >
-                        {debts.includes(a.kind) ? "欠 " : ""}
-                        {money(a.value)}
-                      </strong>
-                    </div>
-                  ))}
-                  <Button block onClick={onEdit} disabled={busy}>
-                    管理账户与期初余额
-                  </Button>
-                </section>
+                </div>
+                <div>
+                  {month && month >= opening.date.slice(0, 7) && (
+                    <Budget
+                      key={month}
+                      month={month}
+                      data={data}
+                      categories={expense}
+                    />
+                  )}
+                  <section>
+                    <h2>
+                      <Wallet size={19} />
+                      当前余额
+                    </h2>
+                    {accounts.map((a) => (
+                      <div className="balance" key={a.name}>
+                        <span>{a.name}</span>
+                        <strong
+                          className={
+                            debts.includes(a.kind) || a.value < 0n ? "red" : ""
+                          }
+                        >
+                          {debts.includes(a.kind) ? "欠 " : ""}
+                          {money(a.value)}
+                        </strong>
+                      </div>
+                    ))}
+                    <Button block onClick={onEdit} disabled={busy}>
+                      管理账户与期初余额
+                    </Button>
+                  </section>
+                </div>
               </aside>
             </div>
           </>

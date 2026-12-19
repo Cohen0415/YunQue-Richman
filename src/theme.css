@@ -9,14 +9,14 @@
 }
 .theme-options {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(6, 1fr);
   gap: 6px;
 }
 .theme-options button {
   display: grid;
   justify-items: center;
   gap: 6px;
-  padding: 10px 14px;
+  padding: 12px 2px;
   background: white;
   color: var(--ink);
   border: 1px solid transparent;
@@ -39,9 +39,4 @@
   height: 28px;
   border-radius: 50%;
   color: white;
-}
-@media (max-width: 1180px) {
-  header > div > span {
-    display: none;
-  }
 }

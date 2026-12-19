@@ -1,7 +1,7 @@
 import { AssetSettings, positionError } from "./Assets";
 import Transfer from "./Transfer";
 import { decimal, pack } from "./positions";
-import { ThemeProvider, ThemePicker } from "./Theme";
+import { ThemeProvider } from "./Theme";
 import Help from "./Help";
 import { useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
@@ -10,7 +10,6 @@ import { Button, Modal } from "antd";
 import {
   Wallet,
   Landmark,
-  ShieldCheck,
   Plus,
   Trash2,
   ArrowRight,
@@ -19,7 +18,7 @@ import {
 import "./style.css";
 import bird from "../src-tauri/icons/icon.png";
 import Protection from "./Protection";
-import Dashboard from "./Dashboard";
+import Dashboard, { type Page } from "./Dashboard";
 
 import {
   money,
@@ -53,6 +52,7 @@ function App() {
   const [saved, setSaved] = useState<Book | null>(null);
   const [draft, setDraft] = useState<Book>(initial);
   const [loading, setLoading] = useState(true);
+  const [page, view] = useState<Page>("日常记账");
   const [editing, edit] = useState(true);
   const [error, fail] = useState("");
   const [busy, setBusy] = useState(false);
@@ -77,7 +77,8 @@ function App() {
   }, []);
   if (loading)
     return <div className="loading">{error || "正在打开本地账本…"}</div>;
-  if (!editing && saved) return <Dashboard onEdit={() => edit(true)} />;
+  if (!editing && saved)
+    return <Dashboard page={page} view={view} onEdit={() => edit(true)} />;
   const { rows, date } = draft;
   const sum = (types: string[]) =>
     rows.reduce(
@@ -232,14 +233,13 @@ function App() {
       <header>
         <div>
           <img src={bird} alt="" />
-          云雀记账 <span>个人账本</span>
-          <small>
-            <ShieldCheck size={16} />
-            本地离线
-          </small>
-          {!saved && <Transfer first disabled={busy} />}
-          <ThemePicker />
-          <Help first={!saved} />
+          云雀记账
+          {!saved && (
+            <nav className="setup-tools">
+              <Transfer first disabled={busy} />
+              <Help first />
+            </nav>
+          )}
         </div>
       </header>
       <main>
@@ -284,7 +284,7 @@ function App() {
               </article>
             </div>
             {error && <p role="alert">{error}</p>}
-            <>
+            <div className="account-actions">
               <Button
                 block
                 type="primary"
@@ -298,7 +298,7 @@ function App() {
               {saved && (
                 <Button
                   block
-                  type="text"
+                  size="large"
                   disabled={busy}
                   onClick={() => {
                     setDraft(saved);
@@ -309,7 +309,7 @@ function App() {
                   取消
                 </Button>
               )}
-            </>
+            </div>
           </aside>
         </div>
       </main>

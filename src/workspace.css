@@ -1,0 +1,142 @@
+.book-management,
+.settings-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(385px, 1fr);
+  gap: 24px;
+}
+.settings-page {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.settings-page section,
+.book-management section {
+  padding: 24px;
+}
+.settings-page h2,
+.book-management h2 {
+  margin-bottom: 20px;
+}
+.preference,
+.period-actions,
+.activity-log,
+.setting-buttons {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.preference {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  line-height: 1.6;
+}
+.preference p {
+  font-size: 13px;
+  margin-top: 3px;
+}
+.preference + .preference {
+  margin-top: 20px;
+  padding-top: 20px;
+  border-top: 1px solid var(--highlight);
+}
+.setting-buttons,
+.period-actions {
+  flex-wrap: wrap;
+}
+.restore-row select {
+  min-width: 0;
+  flex: 1;
+}
+.period-actions {
+  margin-top: 20px;
+}
+.period-actions input {
+  min-width: 145px;
+  flex: 1;
+}
+.period-control p {
+  line-height: 1.7;
+}
+.activity-log {
+  padding: 14px 0;
+  border-top: 1px solid var(--tint);
+  color: var(--muted);
+  font-size: 13px;
+}
+.activity-log time {
+  margin-left: auto;
+}
+.activity-log:last-child {
+  padding-bottom: 0;
+}
+.account-register {
+  overflow-x: auto;
+}
+.account-register th,
+.account-register td {
+  padding: 16px 10px;
+}
+.account-register td:first-child {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  min-width: 90px;
+}
+.account-register td:nth-child(2),
+.account-register th:nth-child(2) {
+  text-align: left;
+  color: var(--muted);
+  white-space: normal;
+}
+.account-register tr:last-child td {
+  border: 0;
+}
+@media (min-width: 1580px) {
+  .dash .layout {
+    grid-template-columns: minmax(0, 1.14fr) minmax(0, 1fr);
+  }
+  .overview-side {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 22px;
+  }
+  .dash .filters input {
+    width: 32%;
+  }
+  .account-register td,
+  .account-register th {
+    padding: 19px 14px;
+  }
+  .settings-page section,
+  .book-management section {
+    padding: 28px 32px;
+  }
+  .settings-page .preference {
+    min-height: 64px;
+  }
+  .row {
+    padding: 8px 0;
+  }
+  .row input,
+  .row select {
+    height: 42px;
+  }
+}
+@media (min-width: 1900px) {
+  body {
+    font-size: 15px;
+  }
+  .dash .metrics strong {
+    font-size: 24px;
+  }
+  .intro {
+    margin: 36px 0 28px;
+  }
+  .asset-stats strong {
+    font-size: 20px;
+  }
+  .asset-stats,
+  .coverage,
+  .basis,
+  .filters span,
+  th {
+    font-size: 14px;
+  }
+}

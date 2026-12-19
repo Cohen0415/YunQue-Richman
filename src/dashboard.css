@@ -120,7 +120,7 @@
 .balance strong {
   white-space: nowrap;
 }
-.dash aside section button {
+.dash aside section > button {
   margin-top: 18px;
 }
 #entry {

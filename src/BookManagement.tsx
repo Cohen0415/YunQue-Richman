@@ -1,19 +1,21 @@
-import Transfer from "./Transfer";
+import { Wallet, CalendarDays, History, PenLine } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button, Modal, message as toast } from "antd";
 import { invoke } from "@tauri-apps/api/core";
 import { report, type State, type Line } from "./reports";
 import { today, money } from "./model";
-import { download, type Grid } from "./export";
+
 import { VoucherDetails } from "./ReportPage";
 export default function BookManagement({
   data,
   set,
   initial,
+  edit,
 }: {
   data: State;
   set: (s: State) => void;
   initial: string;
+  edit: () => void;
 }) {
   const [month, period] = useState(
     initial < data.opening.date.slice(0, 7) || initial > today.slice(0, 7)
@@ -21,44 +23,17 @@ export default function BookManagement({
       : initial,
   );
   const [detail, show] = useState<Line>();
-  const [logs, history] = useState<[string, string, number, string][]>();
-  const [files, list] = useState<string[]>([]);
-  const [filename, pick] = useState("");
+  const [logs, history] = useState<[string, string, number, string][]>([]);
+  const [expanded, expand] = useState(false);
   const [api, notice] = toast.useMessage();
   const [modal, context] = Modal.useModal();
   const [busy, lock] = useState(false);
-  async function backups(restore: string) {
-    try {
-      lock(true);
-      const paths = await invoke<string[]>("backups", { restore });
-      if (restore && restore !== "create") {
-        location.reload();
-        return;
-      }
-      list(paths);
-      pick(paths[1] ?? "");
-      if (restore) api.success("已备份");
-    } catch (e) {
-      api.error(String(e));
-    } finally {
-      lock(false);
-    }
-  }
   useEffect(() => {
-    backups("");
-  }, []);
-
+    invoke<[string, string, number, string][]>("audit")
+      .then((rows) => history(rows ?? []))
+      .catch((e) => api.error(String(e)));
+  }, [data, api]);
   const issues = report(data, month, false, today).issues;
-  async function save(rows: Grid, label: string) {
-    lock(true);
-    try {
-      if (await download(rows, "csv", label)) api.success("已导出");
-    } catch (e) {
-      api.error(String(e));
-    } finally {
-      lock(false);
-    }
-  }
   async function control(through: string) {
     try {
       lock(true);
@@ -81,164 +56,41 @@ export default function BookManagement({
     <div className="book-management">
       {context}
       {notice}
-      <div>
-        <section>
-          <h2>期间管理</h2>{" "}
-          <input
-            aria-label="选择期间"
-            type="month"
-            min={data.opening.date.slice(0, 7)}
-            max={today.slice(0, 7)}
-            value={month}
-            onChange={(e) => {
-              if (e.target.validity.valid && e.target.value)
-                period(e.target.value);
-            }}
-          />
-          <p>{data.closed ? "已结账至 " + data.closed : "所有期间均可记账"}</p>
-          <p>结账会锁定所选月及之前的凭证和期初余额。</p>
-          <Button
-            block
-            disabled={busy || !!issues.length || month <= data.closed}
-            onClick={() =>
-              modal.confirm({
-                title: "确认结账至 " + month + "？",
-                okText: "结账",
-                cancelText: "取消",
-                onOk: () => control(month),
-              })
-            }
-          >
-            结账至 {month}
-          </Button>
-          {data.closed && (
-            <Button
-              block
-              disabled={busy}
-              onClick={() =>
-                modal.confirm({
-                  title: "解除所有已结账月份的锁定？",
-                  okText: "反结账",
-                  cancelText: "取消",
-                  onOk: () => control(""),
-                })
-              }
-            >
-              反结账
-            </Button>
-          )}
-        </section>
-        <section>
-          <h2>
-            账本备份
-            <Transfer disabled={busy} />
-          </h2>
 
-          <Button
-            block
-            type="primary"
-            disabled={busy}
-            onClick={() => backups("create")}
-          >
-            立即备份
-          </Button>
-          {!!files[1] && (
-            <>
-              <select
-                aria-label="选择备份"
-                value={filename}
-                onChange={(e) => pick(e.target.value)}
-              >
-                {files.slice(1).map((f) => (
-                  <option key={f}>{f}</option>
-                ))}
-              </select>
-              <Button
-                block
-                disabled={busy}
-                onClick={() =>
-                  modal.confirm({
-                    title: "从此备份恢复？",
-                    content:
-                      filename + " 将替换当前账本。恢复前会自动备份当前数据。",
-                    okText: "确认恢复",
-                    cancelText: "取消",
-                    onOk: () => backups(filename),
-                  })
-                }
-              >
-                恢复所选备份
-              </Button>
-            </>
-          )}
-        </section>
-      </div>
       <div>
-        <section>
-          <h2>账本数据</h2>
-          <Button
-            block
-            disabled={busy}
-            onClick={() =>
-              save(
-                [
-                  [
-                    "凭证号",
-                    "日期",
-                    "类型",
-                    "科目",
-                    "账户",
-                    "借正贷负（元）",
-                    "备注",
-                  ],
-                  ...data.entries.flatMap((e) =>
-                    e.lines.map(([a, k, n]) => [
-                      String(e.id),
-                      e.date,
-                      e.mode,
-                      k,
-                      a,
-                      BigInt(n),
-                      e.note,
-                    ]),
-                  ),
-                ],
-                "全部有效流水",
-              )
-            }
-          >
-            导出全部有效流水 CSV
-          </Button>
-          <Button
-            block
-            disabled={busy}
-            onClick={() =>
-              save(
-                [
-                  ["账户", "类型", "期初余额", "当前余额"],
-                  ...data.opening.rows.map((r, i) => [
-                    r.name,
-                    r.kind,
-                    BigInt(r.cents),
-                    BigInt(data.balances[i]),
-                  ]),
-                ],
-                "账户",
-              )
-            }
-          >
-            导出账户 CSV
-          </Button>
-          <Button
-            block
-            onClick={() =>
-              invoke<[string, string, number, string][]>("audit")
-                .then(history)
-                .catch((e) => api.error(String(e)))
-            }
-          >
-            查看操作记录
-          </Button>
+        <section className="account-register">
+          <h2>
+            <Wallet size={19} />
+            账户清单<small>{data.opening.rows.length}</small>
+            <Button onClick={edit} disabled={busy}>
+              <PenLine size={15} />
+              管理账户与期初余额
+            </Button>
+          </h2>
+          <table>
+            <thead>
+              <tr>
+                <th>账户名称</th>
+                <th>类型</th>
+                <th>期初余额（元）</th>
+                <th>当前余额（元）</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.opening.rows.map((a, i) => (
+                <tr key={a.name}>
+                  <td>{a.name}</td>
+                  <td>
+                    {[a.kind, a.profile?.category].filter(Boolean).join(" / ")}
+                  </td>
+                  <td>{money(BigInt(a.cents))}</td>
+                  <td>
+                    <strong>{money(BigInt(data.balances[i]))}</strong>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </section>
         {plans.length > 0 && (
           <section className="plans">
@@ -272,11 +124,81 @@ export default function BookManagement({
           </section>
         )}
       </div>
+      <div>
+        <section className="period-control">
+          <h2>
+            <CalendarDays size={19} />
+            期间管理
+            <small>{data.closed ? "已结账至 " + data.closed : "未结账"}</small>
+          </h2>
+          <p>结账会锁定所选月及之前的凭证和期初余额。</p>
+          <div className="period-actions">
+            <input
+              aria-label="选择期间"
+              type="month"
+              min={data.opening.date.slice(0, 7)}
+              max={today.slice(0, 7)}
+              value={month}
+              onChange={(e) => {
+                if (e.target.validity.valid && e.target.value)
+                  period(e.target.value);
+              }}
+            />
+            <Button
+              disabled={busy || !!issues.length || month <= data.closed}
+              onClick={() =>
+                modal.confirm({
+                  title: "确认结账至 " + month + "？",
+                  okText: "结账",
+                  cancelText: "取消",
+                  onOk: () => control(month),
+                })
+              }
+            >
+              结账至 {month}
+            </Button>
+            {data.closed && (
+              <Button
+                disabled={busy}
+                onClick={() =>
+                  modal.confirm({
+                    title: "解除所有已结账月份的锁定？",
+                    okText: "反结账",
+                    cancelText: "取消",
+                    onOk: () => control(""),
+                  })
+                }
+              >
+                反结账
+              </Button>
+            )}
+          </div>
+        </section>
+        <section>
+          <h2>
+            <History size={19} />
+            最近操作
+            {logs.length > 0 && (
+              <Button type="text" onClick={() => expand(true)}>
+                查看全部
+              </Button>
+            )}
+          </h2>
+          {logs.slice(0, 5).map(([at, action, id], i) => (
+            <div className="activity-log" key={i}>
+              <strong>{action}</strong>
+              <span>#{id}</span>
+              <time>{at}</time>
+            </div>
+          ))}
+          {!logs.length && <p>暂无操作记录</p>}
+        </section>
+      </div>
       <Modal
         title="最近 200 条操作记录"
-        open={!!logs}
+        open={expanded}
         footer={null}
-        onCancel={() => history(undefined)}
+        onCancel={() => expand(false)}
       >
         {logs?.map(([at, action, id, detail], i) => (
           <div style={{ overflowWrap: "anywhere" }} key={i}>

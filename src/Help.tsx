@@ -98,10 +98,25 @@ export default function Help({ first = false }: { first?: boolean }) {
   }
   return (
     <>
-      <Button type="text" onClick={() => setPanel("help")}>
+      <Button
+        onClick={() => {
+          setStep(0);
+          setPanel("guide");
+        }}
+      >
         <CircleHelp size={16} />
-        帮助与更新
+        新手引导
       </Button>
+      {!first && (
+        <Button
+          onClick={() => {
+            setPanel("help");
+            check();
+          }}
+        >
+          检查更新
+        </Button>
+      )}
       {panel && (
         <Modal
           open
@@ -113,7 +128,7 @@ export default function Help({ first = false }: { first?: boolean }) {
           keyboard={!busy}
           onCancel={close}
           footer={null}
-          title={panel === "guide" ? "云雀记账 · 新手引导" : "帮助与更新"}
+          title={panel === "guide" ? "云雀记账 · 新手引导" : "版本更新"}
         >
           {panel === "guide" ? (
             <>
@@ -152,16 +167,7 @@ export default function Help({ first = false }: { first?: boolean }) {
           ) : (
             <>
               <div className="help-actions">
-                <b>云雀记账 · v{version}</b>
-                <Button
-                  disabled={!!busy}
-                  onClick={() => {
-                    setStep(0);
-                    setPanel("guide");
-                  }}
-                >
-                  新手引导
-                </Button>
+                <strong>云雀记账 · v{version}</strong>
                 <Button
                   type="primary"
                   disabled={busy === "install"}
@@ -172,7 +178,7 @@ export default function Help({ first = false }: { first?: boolean }) {
                 </Button>
               </div>
               <p>仅在检查和下载更新时连接 GitHub，不上传账本。</p>
-              <Transfer first={first} disabled={!!busy} />
+
               {error && <Alert type="error" showIcon message={error} />}
               {release === null && (
                 <Alert type="success" showIcon message="已是最新版本" />

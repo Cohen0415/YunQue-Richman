@@ -11,9 +11,15 @@ import { LockKeyhole, ShieldCheck } from "lucide-react";
 import bird from "../src-tauri/icons/icon.png";
 import "./protection.css";
 type Flags = [boolean, boolean];
-const Access = createContext<ReactNode>(null);
-export function LockButtons() {
-  return useContext(Access);
+const Access = createContext<{ password: ReactNode; quick: ReactNode }>({
+  password: null,
+  quick: null,
+});
+export function PasswordSettings() {
+  return useContext(Access).password;
+}
+export function QuickLock() {
+  return useContext(Access).quick;
 }
 export default function Protection({ children }: { children: ReactNode }) {
   const [flags, status] = useState<Flags>();
@@ -97,23 +103,24 @@ export default function Protection({ children }: { children: ReactNode }) {
     );
   return (
     <Access.Provider
-      value={
-        <nav>
-          <Button type="text" onClick={() => open(true)}>
+      value={{
+        password: (
+          <Button onClick={() => open(true)}>
             <ShieldCheck size={16} />
-            启动密码
+            {enabled ? "管理密码" : "设置密码"}
           </Button>
-          {enabled && (
-            <Button onClick={() => run("lock")} disabled={busy}>
-              <LockKeyhole size={16} />
-              锁定
-            </Button>
-          )}
-        </nav>
-      }
+        ),
+        quick: enabled && (
+          <Button onClick={() => run("lock")} disabled={busy}>
+            <LockKeyhole size={16} />
+            锁定
+          </Button>
+        ),
+      }}
     >
       {children}
       <Modal
+        className="password-dialog"
         open={panel}
         title={enabled ? "管理启动密码" : "设置启动密码"}
         onCancel={() => {
