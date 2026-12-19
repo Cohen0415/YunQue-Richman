@@ -2,7 +2,7 @@ import { useState } from "react";
 import { OpeningPosition } from "./Holdings";
 import { micros, pack } from "./positions";
 import { Button, Checkbox, Modal } from "antd";
-import { ChartPie, ChevronDown, Settings2 } from "lucide-react";
+import { Settings2 } from "lucide-react";
 import { assets, money, parse, type Row, type Profile } from "./model";
 import "./assets.css";
 
@@ -169,7 +169,6 @@ export function AssetOverview({
   edit: () => void;
   busy: boolean;
 }) {
-  const [expanded, toggle] = useState(false);
   const rows = accounts.filter((a) => assets.includes(a.kind));
   const groups = new Map<string, Balance[]>();
   for (const a of rows) {
@@ -184,22 +183,8 @@ export function AssetOverview({
     rows.filter((a) => profileOf(a)[key]);
   const earning = sum(tagged("earning"));
   return (
-    <section className="asset-overview">
-      <h2>
-        <ChartPie size={19} />
-        资产结构<small>当前</small>
-        <Button
-          type="text"
-          aria-expanded={expanded}
-          onClick={() => toggle(!expanded)}
-        >
-          {expanded ? "收起" : "查看明细"}
-          <ChevronDown
-            size={15}
-            style={{ transform: expanded ? "rotate(180deg)" : undefined }}
-          />
-        </Button>
-      </h2>
+    <div className="asset-overview">
+      {" "}
       <div className="asset-stats">
         <div>
           流动资产<strong>{money(sum(tagged("liquid")))}</strong>
@@ -223,50 +208,46 @@ export function AssetOverview({
           实收 {money(passive)} / 实支 {money(spending)}
         </span>
       </div>
-      {expanded && (
-        <>
-          <p>
-            按实际收付统计租金、利息、分红和投资收益，不含估值变动。无支出时不计算覆盖率。
-          </p>
-          <div className="asset-groups">
-            {[...groups]
-              .sort((a, b) => Number(sum(b[1]) - sum(a[1])))
-              .map(([label, items]) => (
-                <details key={label}>
-                  <summary>
-                    <span>{label}</span>
-                    <span>{ratio(sum(items), total)}</span>
-                    <strong>{money(sum(items))}</strong>
-                  </summary>
-                  {items.map((a) => (
-                    <div key={a.name}>
-                      <span>{a.name}</span>
-                      <span>{money(a.value)}</span>
-                    </div>
-                  ))}
-                </details>
+      <p>
+        按实际收付统计租金、利息、分红和投资收益，不含估值变动。无支出时不计算覆盖率。
+      </p>
+      <div className="asset-groups">
+        {[...groups]
+          .sort((a, b) => Number(sum(b[1]) - sum(a[1])))
+          .map(([label, items]) => (
+            <details key={label}>
+              <summary>
+                <span>{label}</span>
+                <span>{ratio(sum(items), total)}</span>
+                <strong>{money(sum(items))}</strong>
+              </summary>
+              {items.map((a) => (
+                <div key={a.name}>
+                  <span>{a.name}</span>
+                  <span>{money(a.value)}</span>
+                </div>
               ))}
-          </div>
-          <h3>按属性查看</h3>
-          {keys.map((k) => (
-            <div key={k} className="attribute-line">
-              <span>{flags[k]}</span>
-              <span>
-                {tagged(k)
-                  .map((a) => a.name)
-                  .join("、") || "未标记"}
-              </span>
-              <strong>{money(sum(tagged(k)))}</strong>
-            </div>
+            </details>
           ))}
-          <p>
-            同一资产可有多个属性，各项不能相加。持续支出型资产显示资产价值，不是维护费用。折旧标签不会自动改变余额。
-          </p>
-          <Button disabled={busy} onClick={edit}>
-            管理分类与属性
-          </Button>
-        </>
-      )}
-    </section>
+      </div>
+      <h3>按属性查看</h3>
+      {keys.map((k) => (
+        <div key={k} className="attribute-line">
+          <span>{flags[k]}</span>
+          <span>
+            {tagged(k)
+              .map((a) => a.name)
+              .join("、") || "未标记"}
+          </span>
+          <strong>{money(sum(tagged(k)))}</strong>
+        </div>
+      ))}
+      <p>
+        同一资产可有多个属性，各项不能相加。持续支出型资产显示资产价值，不是维护费用。折旧标签不会自动改变余额。
+      </p>
+      <Button disabled={busy} onClick={edit}>
+        管理分类与属性
+      </Button>
+    </div>
   );
 }

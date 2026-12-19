@@ -27,14 +27,6 @@
   font-size: 12px;
   color: var(--highlight);
 }
-.history h2 input {
-  margin-left: auto;
-  font-size: 14px;
-  font-weight: 400;
-}
-.history h2 button {
-  margin-left: 0;
-}
 .metrics,
 .filters,
 .line,
@@ -45,44 +37,11 @@
   align-items: center;
   gap: 12px;
 }
-.metrics {
-  background: var(--tint);
-  padding: 18px;
-  border-radius: 12px;
-  margin: 22px 0;
-  color: var(--muted);
-  font-size: 13px;
-}
-.metrics div {
-  flex: 1;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.metrics strong {
-  display: block;
-  font-size: 21px;
-  margin-top: 6px;
-}
 .green {
   color: #137358;
 }
 .red {
   color: #bf4e3c;
-}
-.filters {
-  margin-bottom: 12px;
-}
-.filters span {
-  margin-left: auto;
-  font-size: 12px;
-  color: var(--muted);
-}
-.filters select {
-  max-width: 32%;
-}
-.line {
-  border-top: 1px solid #edf1f0;
-  padding: 15px 0;
 }
 .line p {
   font-size: 12px;
@@ -109,7 +68,7 @@
   color: #187357;
 }
 .detail {
-  flex: 1;
+  color: var(--muted);
   overflow-wrap: anywhere;
 }
 .balance {
@@ -149,4 +108,198 @@
 #entry p {
   margin: 0;
   font-size: 13px;
+}
+
+.month-tools,
+.hero > div,
+.category,
+.filtered {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.month-tools input {
+  background: transparent;
+  font-size: 21px;
+  font-weight: 700;
+  border: none;
+  width: 185px;
+  padding: 0 4px;
+  cursor: pointer;
+}
+.month-tools button.ant-btn-text {
+  padding: 5px;
+}
+.dash .history {
+  padding: 0;
+}
+.history .basis {
+  padding: var(--gutter) var(--gutter) 0;
+  gap: 10px;
+}
+.history h2 {
+  margin: 0;
+  color: var(--ink);
+  flex-shrink: 0;
+}
+.basis select {
+  height: 31px;
+}
+.history .metrics {
+  padding: 22px var(--gutter) var(--gutter);
+  border-bottom: var(--rule);
+  gap: 0;
+}
+.metrics > div {
+  flex: 1;
+  min-width: 0;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.metrics > div + div {
+  border-left: var(--rule);
+  padding-left: 4%;
+}
+.metrics strong {
+  display: block;
+  margin-top: 7px;
+  font:
+    650 clamp(21px, 1.85vw, 34px) "Segoe UI",
+    sans-serif;
+}
+.filters {
+  padding: 22px var(--gutter) 16px;
+  gap: 9px;
+}
+.filters select,
+.find {
+  min-width: 0;
+  height: 35px;
+  font-size: 13px;
+}
+.filters select {
+  max-width: 21%;
+}
+.find {
+  margin-left: auto;
+  border: 1px solid #dae3df;
+  border-radius: 8px;
+  padding: 0 10px;
+  color: var(--muted);
+  width: 30%;
+}
+.find:focus-within {
+  border-color: var(--primary);
+}
+.find input {
+  border: 0;
+  padding: 0;
+  outline: none;
+  min-width: 0;
+  width: 100%;
+  height: 30px;
+  color: var(--ink);
+}
+.filtered {
+  padding: 0 var(--gutter) 10px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.line {
+  display: grid;
+  grid-template-columns: 86px 1.1fr 1fr 1.2fr minmax(100px, 1fr) 30px;
+  gap: 10px;
+  padding: clamp(13px, 1.1vw, 22px) var(--gutter);
+  border-top: var(--rule);
+  overflow-wrap: anywhere;
+}
+.line > * {
+  min-width: 0;
+}
+.line > :nth-child(5) {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.line time {
+  color: var(--muted);
+  font-size: 13px;
+}
+.history .columns {
+  padding-block: 11px;
+  background: #f7f9fa;
+  border: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.line:not(.columns):hover {
+  background: var(--tint);
+}
+.line .ant-btn {
+  padding: 5px;
+}
+.symbol {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+}
+.detail summary {
+  color: var(--primary);
+  cursor: pointer;
+}
+.overview-side .hero > div {
+  justify-content: space-between;
+}
+.hero button.ant-btn {
+  color: white;
+  padding-inline: 4px;
+  gap: 6px;
+}
+.hero button.ant-btn:hover {
+  color: white !important;
+  background: #ffffff22 !important;
+}
+.dash .hero {
+  padding: 18px 24px 23px;
+}
+.dash .hero b {
+  margin-top: 6px;
+}
+.overview-side section {
+  border: 0;
+  box-shadow: none;
+  border-radius: 0;
+  margin: 0;
+  padding: 16px 24px 24px;
+}
+.overview-side .ant-segmented {
+  margin: 0 24px;
+  background: var(--tint);
+  padding: 4px;
+}
+.overview-side .ant-segmented-item-selected {
+  color: var(--primary);
+  font-weight: 600;
+}
+.overview-side .budget p {
+  justify-content: start;
+  margin: 0;
+  font-size: 13px;
+}
+.overview-side h2 {
+  margin-bottom: 10px;
+}
+
+@media (max-width: 1200px) {
+  .line {
+    grid-template-columns: 78px 1.2fr 1fr 1fr minmax(88px, 1fr) 28px;
+    gap: 6px;
+    font-size: 13px;
+  }
+  .category {
+    gap: 6px;
+  }
+  .basis span {
+    font-size: 12px;
+  }
 }

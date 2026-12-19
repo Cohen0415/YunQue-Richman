@@ -1,19 +1,143 @@
-.book-management,
-.settings-page {
+.dash {
+  --gutter: clamp(20px, 2vw, 40px);
+  --rule: 1px solid #e6ebed;
+}
+.dash .intro {
+  margin: 24px 0 20px;
+}
+.workspace,
+.dash .overview-side,
+.dash .history {
+  background: white;
+  border: var(--rule);
+  border-radius: 15px;
+  box-shadow: 0 4px 14px #1a403706;
+  overflow: hidden;
+  margin-bottom: 24px;
+}
+.workspace {
   display: grid;
-  grid-template-columns: minmax(0, 1.65fr) minmax(385px, 1fr);
-  gap: 24px;
+  grid-template-columns: clamp(210px, 18vw, 320px) minmax(0, 1fr);
+  min-height: 420px;
 }
-.settings-page {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+.workspace-nav {
+  padding: 24px 14px;
+  background: color-mix(in srgb, var(--primary) 2%, white);
+  border-right: var(--rule);
 }
-.settings-page section,
-.book-management section {
-  padding: 24px;
+.workspace-nav button {
+  cursor: pointer;
+  font: inherit;
+  background: none;
+  border: 0;
+  border-radius: 9px;
+  padding: 15px 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  margin-bottom: 6px;
+  color: var(--muted);
 }
-.settings-page h2,
-.book-management h2 {
+.workspace-nav button:hover {
+  background: var(--tint);
+}
+.workspace-nav button[aria-current] {
+  color: var(--primary);
+  background: var(--highlight);
+  font-weight: 700;
+}
+.workspace-nav span {
+  margin-left: auto;
+  font-size: 13px;
+}
+.workspace-content {
+  min-width: 0;
+  padding: clamp(28px, 2.5vw, 48px);
+}
+.workspace-content section,
+.overview-side .summary {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  margin: 0;
+}
+.workspace-content h2 {
+  font-size: 19px;
   margin-bottom: 20px;
+}
+.workspace-content section + section,
+.workspace-content h3 {
+  border-top: var(--rule);
+  padding-top: 28px;
+  margin-top: 32px;
+}
+.workspace-content h3 {
+  font-size: 16px;
+}
+.settings-page .workspace-content {
+  max-width: 1100px;
+}
+.settings-page img {
+  vertical-align: middle;
+  margin-right: 12px;
+}
+.settings-page .theme-options {
+  margin-top: 24px;
+  gap: 14px;
+}
+.settings-page .theme-options button {
+  padding: 18px 0;
+  gap: 12px;
+}
+.settings-page .theme-options button:not([aria-pressed="true"]) {
+  border-color: #e6ebed;
+}
+.settings-page .theme-options span {
+  width: 38px;
+  height: 38px;
+}
+.register-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 26px;
+}
+.register-toolbar h2 {
+  margin: 0;
+}
+.register-toolbar p {
+  font-size: 13px;
+}
+.register-toolbar input {
+  margin-left: auto;
+  max-width: 30%;
+}
+.register-toolbar button {
+  height: 38px;
+}
+.period-actions {
+  max-width: 530px;
+}
+.activity-log span {
+  overflow-wrap: anywhere;
+}
+.activity-log time {
+  white-space: nowrap;
+}
+.account-register tr.group-total td {
+  background: var(--tint);
+  font-weight: 600;
+  padding: 11px 12px;
+  color: var(--primary);
+  text-align: right;
+}
+.account-register tr.group-total td:first-child {
+  text-align: left;
+}
+.account-register tbody tr:hover {
+  background: #f9fafb;
 }
 .preference,
 .period-actions,
@@ -88,29 +212,8 @@
 .account-register tr:last-child td {
   border: 0;
 }
+
 @media (min-width: 1580px) {
-  .dash .layout {
-    grid-template-columns: minmax(0, 1.14fr) minmax(0, 1fr);
-  }
-  .overview-side {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 22px;
-  }
-  .dash .filters input {
-    width: 32%;
-  }
-  .account-register td,
-  .account-register th {
-    padding: 19px 14px;
-  }
-  .settings-page section,
-  .book-management section {
-    padding: 28px 32px;
-  }
-  .settings-page .preference {
-    min-height: 64px;
-  }
   .row {
     padding: 8px 0;
   }
@@ -118,25 +221,11 @@
   .row select {
     height: 42px;
   }
-}
-@media (min-width: 1900px) {
+  .account-register td,
+  .account-register th {
+    padding: 19px 14px;
+  }
   body {
     font-size: 15px;
-  }
-  .dash .metrics strong {
-    font-size: 24px;
-  }
-  .intro {
-    margin: 36px 0 28px;
-  }
-  .asset-stats strong {
-    font-size: 20px;
-  }
-  .asset-stats,
-  .coverage,
-  .basis,
-  .filters span,
-  th {
-    font-size: 14px;
   }
 }

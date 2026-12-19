@@ -4,9 +4,26 @@ import { decimal, micros, market, price } from "./positions";
 import SettingsPage from "./SettingsPage";
 import { useState, useEffect } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { Button, Modal, Empty } from "antd";
+import { Button, Modal, Empty, Segmented } from "antd";
 import {
   Plus,
+  ChevronLeft,
+  ChevronRight,
+  ChartPie,
+  Search,
+  Utensils,
+  House,
+  TramFront,
+  ShoppingBag,
+  HeartPulse,
+  Popcorn,
+  BriefcaseBusiness,
+  TrendingUp,
+  GraduationCap,
+  Gift,
+  Shield,
+  ReceiptText,
+  type LucideIcon,
   LayoutDashboard,
   ChartNoAxesCombined,
   BookOpen,
@@ -36,6 +53,24 @@ const modes = [
   "资产估值",
 ];
 const icons = [ArrowUpRight, ArrowDownLeft, ArrowLeftRight, CreditCard];
+const symbols = new Map<string, LucideIcon>(
+  Object.entries({
+    餐饮: Utensils,
+    居住: House,
+    交通: TramFront,
+    购物: ShoppingBag,
+    教育: GraduationCap,
+    医疗: HeartPulse,
+    娱乐: Popcorn,
+    人情: Gift,
+    保险: Shield,
+    税费: ReceiptText,
+    工资: BriefcaseBusiness,
+    奖金: Gift,
+    投资收益: TrendingUp,
+    租金: House,
+  }),
+);
 const expense = [
   "餐饮",
   "居住",
@@ -74,6 +109,8 @@ export default function Dashboard({
   view: (page: Page) => void;
 }) {
   const [data, set] = useState<State>();
+  const [panel, switchPanel] = useState("预算");
+  const [structure, showStructure] = useState(false);
   const [manual, journal] = useState(false);
   const [interest, rate] = useState("");
   const [months, spread] = useState("12");
@@ -114,6 +151,7 @@ export default function Dashboard({
     function key(e: KeyboardEvent) {
       if (
         !e.ctrlKey ||
+        structure ||
         document.querySelector(".help-dialog,.transfer-dialog,.password-dialog")
       )
         return;
@@ -128,7 +166,7 @@ export default function Dashboard({
     }
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [mode, data, busy, manual]);
+  }, [mode, data, busy, manual, structure]);
   if (!data) return <div className="loading">{error || "正在读取流水…"}</div>;
   const { opening, entries, balances, revision } = data;
   const accounts = [...opening.rows, ...automatic]
@@ -137,6 +175,12 @@ export default function Dashboard({
       value: BigInt(balances[i]),
     }))
     .filter((a, i) => i < opening.rows.length || a.value !== 0n);
+  const panels = [
+    ...(month && month >= opening.date.slice(0, 7) ? ["预算"] : []),
+    "账户",
+    ...(data.holdings?.some(Boolean) ? ["持仓"] : []),
+  ];
+  const active = panels.includes(panel) ? panel : "账户";
   const cash = assets.slice(0, 3);
   const sum = (types: string[]) =>
     accounts.reduce((s, a) => (types.includes(a.kind) ? s + a.value : s), 0n);
@@ -171,6 +215,11 @@ export default function Dashboard({
             name === filter && !["收入", "支出", "净资产"].includes(k),
         )),
   );
+  function shiftMonth(delta: number) {
+    const d = new Date((month || today.slice(0, 7)) + "-01T12:00:00");
+    d.setMonth(d.getMonth() + delta);
+    period(d.toLocaleDateString("sv-SE").slice(0, 7));
+  }
   const valuation = mode === "资产估值";
   const sources = valuation
     ? accounts.filter((a) => ["投资", "实物资产"].includes(a.kind))
@@ -303,12 +352,48 @@ export default function Dashboard({
       </header>
       <main className="dash">
         <div className="intro">
-          <div>
-            <h1>{page === "日常记账" ? "财务概览" : page}</h1>
-            {page !== "软件设置" && (
-              <p>起账于 {opening.date}　·　人民币（元）</p>
-            )}
-          </div>
+          {page === "日常记账" ? (
+            <div className="month-tools">
+              <Button
+                type="text"
+                aria-label="上个月"
+                onClick={() => shiftMonth(-1)}
+              >
+                <ChevronLeft size={19} />
+              </Button>
+              <input
+                aria-label="月份"
+                type="month"
+                value={month}
+                onChange={(e) => period(e.target.value)}
+              />
+              <Button
+                type="text"
+                aria-label="下个月"
+                onClick={() => shiftMonth(1)}
+              >
+                <ChevronRight size={19} />
+              </Button>
+              <Button
+                type={!month ? "primary" : "default"}
+                onClick={() => period(month ? "" : today.slice(0, 7))}
+              >
+                {month ? "全部月份" : "返回本月"}
+              </Button>
+              {month && month !== today.slice(0, 7) && (
+                <Button type="link" onClick={() => period(today.slice(0, 7))}>
+                  本月
+                </Button>
+              )}
+            </div>
+          ) : (
+            <div>
+              <h1>{page}</h1>
+              {page === "财务报表" && (
+                <p>起账于 {opening.date}　·　人民币（元）</p>
+              )}
+            </div>
+          )}
           {manual && (
             <Journal
               data={data}
@@ -367,222 +452,263 @@ export default function Dashboard({
         ) : (
           <>
             {!!issues.length && <p role="alert">{issues.join("；")}</p>}
+            <Modal
+              title="资产结构"
+              width={740}
+              open={structure}
+              footer={null}
+              onCancel={() => showStructure(false)}
+            >
+              <AssetOverview
+                accounts={accounts}
+                total={total}
+                month={month}
+                passive={passive}
+                spending={settled.out}
+                edit={onEdit}
+                busy={busy}
+              />
+            </Modal>
             <div className="layout">
-              <div>
-                <AssetOverview
-                  accounts={accounts}
-                  total={total}
-                  month={month}
-                  passive={passive}
-                  spending={settled.out}
-                  edit={onEdit}
-                  busy={busy}
-                />
-                <section className="history">
+              <section className="history">
+                <div className="basis">
+                  <h2>{month ? "月度收支" : "累计收支"}</h2>
+                  <select
+                    aria-label="收支口径"
+                    value={paid ? "paid" : "incurred"}
+                    onChange={(e) => setPaid(e.target.value === "paid")}
+                  >
+                    <option value="incurred">按归属月</option>
+                    <option value="paid">按实际收付</option>
+                  </select>
+                  <span>
+                    {paid
+                      ? "信用卡按还款日计支出，含期初欠款"
+                      : "含跨期归属和本月摊销，明细按交易日列示"}
+                  </span>
+                </div>
+                <div className="metrics">
+                  {["收入", "支出", "结余"].map((label, i) => (
+                    <div key={label}>
+                      {label}
+                      <strong className={["green", "red", ""][i]}>
+                        {money([incoming, out, incoming - out][i])}
+                      </strong>
+                    </div>
+                  ))}
+                </div>
+                <div className="filters">
                   <h2>
                     交易流水 <small>{shown.length} 笔</small>
-                    <input
-                      aria-label="月份"
-                      type="month"
-                      value={month}
-                      onChange={(e) => period(e.target.value)}
-                    />
-                    <Button type="text" onClick={() => period("")}>
-                      全部月份
-                    </Button>
                   </h2>
-                  <div className="basis">
-                    <select
-                      aria-label="收支口径"
-                      value={paid ? "paid" : "incurred"}
-                      onChange={(e) => setPaid(e.target.value === "paid")}
-                    >
-                      <option value="incurred">按归属月</option>
-                      <option value="paid">按实际收付</option>
-                    </select>
-                    <span>
-                      {paid
-                        ? "信用卡按还款日计支出，含期初欠款"
-                        : "含跨期归属和本月摊销，明细按交易日列示"}
-                    </span>
-                  </div>
-                  <div className="metrics">
-                    {["收入", "支出", "结余"].map((label, i) => (
-                      <div key={label}>
-                        {month ? month.replace("-", " 年 ") + " 月" : "累计"}
-                        {label}
-                        <strong className={["green", "red", ""][i]}>
-                          {money([incoming, out, incoming - out][i])}
-                        </strong>
-                      </div>
-                    ))}
-                  </div>
-                  <div className="filters">
+                  <label className="find">
+                    <Search size={16} />
                     <input
-                      style={{ width: 155 }}
                       type="search"
                       aria-label="搜索流水"
                       placeholder="备注 / 分类 / 金额"
                       value={search}
                       onChange={(e) => query(e.target.value)}
                     />
-                    <select
-                      aria-label="筛选账户"
-                      value={filter}
-                      onChange={(e) => filterBy(e.target.value)}
+                  </label>
+                  <select
+                    aria-label="筛选账户"
+                    value={filter}
+                    onChange={(e) => filterBy(e.target.value)}
+                  >
+                    <option value="">全部账户</option>
+                    {accounts.map((a) => (
+                      <option key={a.name}>{a.name}</option>
+                    ))}
+                  </select>
+                  <select
+                    aria-label="筛选类型"
+                    value={kind}
+                    onChange={(e) => type(e.target.value)}
+                  >
+                    <option value="">全部类型</option>
+                    {[...modes, "高级凭证"].map((m) => (
+                      <option key={m}>{m}</option>
+                    ))}
+                  </select>
+                </div>
+                {(search || filter || kind) && (
+                  <div className="filtered">
+                    仅筛选流水，收支合计不变
+                    <Button
+                      type="link"
+                      onClick={() => {
+                        query("");
+                        filterBy("");
+                        type("");
+                      }}
                     >
-                      <option value="">全部账户</option>
-                      {accounts.map((a) => (
-                        <option key={a.name}>{a.name}</option>
-                      ))}
-                    </select>
-                    <select
-                      aria-label="筛选类型"
-                      value={kind}
-                      onChange={(e) => type(e.target.value)}
-                    >
-                      <option value="">全部类型</option>
-                      {[...modes, "高级凭证"].map((m) => (
-                        <option key={m}>{m}</option>
-                      ))}
-                    </select>
-                    <span>仅筛选明细</span>
-                  </div>
-                  {!mode && error && <p role="alert">{error}</p>}
-
-                  {shown.slice(0, limit).map((e) => {
-                    const i = modes.indexOf(e.mode),
-                      Icon = icons[i] ?? Wallet;
-                    return (
-                      <div className="line" key={e.id}>
-                        <div className={"symbol s" + i}>
-                          <Icon size={19} />
-                        </div>
-                        <div className="detail">
-                          <strong>{i >= 0 && i < 2 ? e.target : e.mode}</strong>
-                          　{e.note}
-                          <p>
-                            {e.date}　{e.account}
-                            {i >= 2
-                              ? " · " +
-                                (e.mode === "预付分摊" || e.mode === "跨期收入"
-                                  ? e.category
-                                  : e.target)
-                              : ""}
-                            {e.mode === "偿还贷款" &&
-                              " · 利息 " + money(BigInt(e.interest))}
-                            {e.mode === "跨期收入" &&
-                              " · 归属 " +
-                                entries.find((x) => x.parent === e.id)?.date}
-                            {e.mode === "预付分摊" &&
-                              " · " +
-                                entries.filter((x) => x.parent === e.id)
-                                  .length +
-                                " 期"}
-                          </p>
-                          {e.quantity && (
-                            <p>
-                              {decimal(BigInt(e.quantity))}{" "}
-                              {
-                                data.holdings?.[
-                                  opening.rows.findIndex(
-                                    (a) => a.name === e.target,
-                                  )
-                                ]?.unit
-                              }
-                            </p>
-                          )}
-                          {e.mode === "高级凭证" && (
-                            <details>
-                              <summary>查看 {e.lines.length} 条分录</summary>
-                              {e.lines.map(([a, k, n], j) => (
-                                <p key={j}>
-                                  {BigInt(n) > 0n ? "借" : "贷"} · {k} · {a}　
-                                  {money(
-                                    BigInt(n) > 0n ? BigInt(n) : -BigInt(n),
-                                  )}
-                                </p>
-                              ))}
-                            </details>
-                          )}
-                          {!!e.allocation.length && (
-                            <p>
-                              抵扣：
-                              {e.allocation
-                                .map(
-                                  ([label, n]) =>
-                                    label + " " + money(BigInt(n)),
-                                )
-                                .join("、")}
-                            </p>
-                          )}
-                        </div>
-                        <strong className={["red", "green"][i]}>
-                          {e.mode === "资产估值"
-                            ? e.lines[0][1] === "净资产"
-                              ? "−"
-                              : "+"
-                            : ["−", "+"][i]}
-                          {money(BigInt(e.cents))}
-                        </strong>
-                        <Button
-                          type="text"
-                          title="撤销流水"
-                          disabled={busy}
-                          onClick={() =>
-                            modal.confirm({
-                              title: "撤销这笔" + e.mode + "？",
-                              content:
-                                e.date +
-                                "　" +
-                                e.account +
-                                " · " +
-                                e.target +
-                                "　¥" +
-                                money(BigInt(e.cents)),
-                              okText: "确认撤销",
-                              cancelText: "取消",
-                              onOk: () => save(e.id),
-                            })
-                          }
-                        >
-                          <Undo2 size={15} />
-                        </Button>
-                      </div>
-                    );
-                  })}
-                  {shown.length === 0 && (
-                    <Empty
-                      image={Empty.PRESENTED_IMAGE_SIMPLE}
-                      description="所选范围暂无流水"
-                    />
-                  )}
-                  {shown.length > limit && (
-                    <Button block onClick={() => more(limit + 30)}>
-                      加载更多
+                      清空筛选
                     </Button>
-                  )}
-                </section>
-              </div>
-              <aside className="overview-side">
-                <div>
-                  <div className="summary">
-                    <div className="hero">
-                      当前净资产（元）<b>{money(total - debt)}</b>
-                    </div>
-                    <article>
-                      <div>
-                        总资产<strong>{money(total)}</strong>
-                      </div>
-                      <div>
-                        总负债<strong>{money(debt)}</strong>
-                      </div>
-                      <div>
-                        可用现金<strong>{money(sum(cash))}</strong>
-                      </div>
-                    </article>
-                    <Trend data={data} value={total - debt} />
                   </div>
+                )}
+                <div className="line columns">
+                  <span>日期</span>
+                  <span>分类 / 类型</span>
+                  <span>账户</span>
+                  <span>备注</span>
+                  <span>金额（元）</span>
+                  <span />
+                </div>
+                {!mode && error && <p role="alert">{error}</p>}
+
+                {shown.slice(0, limit).map((e) => {
+                  const i = modes.indexOf(e.mode),
+                    Icon =
+                      (i < 2 && i >= 0 ? symbols.get(e.target) : undefined) ??
+                      icons[i] ??
+                      Wallet;
+                  return (
+                    <div className="line" key={e.id}>
+                      <time dateTime={e.date}>
+                        {month ? e.date.slice(5) : e.date}
+                      </time>
+                      <div className="category">
+                        <div className={"symbol s" + i}>
+                          <Icon size={17} />
+                        </div>
+                        <strong>{i >= 0 && i < 2 ? e.target : e.mode}</strong>
+                      </div>
+                      <div>
+                        {e.account}
+                        {i >= 2
+                          ? " · " +
+                            (e.mode === "预付分摊" || e.mode === "跨期收入"
+                              ? e.category
+                              : e.target)
+                          : ""}
+                        {e.mode === "偿还贷款" &&
+                          " · 利息 " + money(BigInt(e.interest))}
+                        {e.mode === "跨期收入" &&
+                          " · 归属 " +
+                            entries.find((x) => x.parent === e.id)?.date}
+                        {e.mode === "预付分摊" &&
+                          " · " +
+                            entries.filter((x) => x.parent === e.id).length +
+                            " 期"}
+                      </div>
+                      <div className="detail">
+                        {e.note || "—"}
+                        {e.quantity && (
+                          <p>
+                            {decimal(BigInt(e.quantity))}{" "}
+                            {
+                              data.holdings?.[
+                                opening.rows.findIndex(
+                                  (a) => a.name === e.target,
+                                )
+                              ]?.unit
+                            }
+                          </p>
+                        )}
+                        {e.mode === "高级凭证" && (
+                          <details>
+                            <summary>查看 {e.lines.length} 条分录</summary>
+                            {e.lines.map(([a, k, n], j) => (
+                              <p key={j}>
+                                {BigInt(n) > 0n ? "借" : "贷"} · {k} · {a}　
+                                {money(BigInt(n) > 0n ? BigInt(n) : -BigInt(n))}
+                              </p>
+                            ))}
+                          </details>
+                        )}
+                        {!!e.allocation.length && (
+                          <p>
+                            抵扣：
+                            {e.allocation
+                              .map(
+                                ([label, n]) => label + " " + money(BigInt(n)),
+                              )
+                              .join("、")}
+                          </p>
+                        )}
+                      </div>
+                      <strong className={["red", "green"][i]}>
+                        {e.mode === "资产估值"
+                          ? e.lines[0][1] === "净资产"
+                            ? "−"
+                            : "+"
+                          : ["−", "+"][i]}
+                        {money(BigInt(e.cents))}
+                      </strong>
+                      <Button
+                        type="text"
+                        title="撤销流水"
+                        disabled={busy}
+                        onClick={() =>
+                          modal.confirm({
+                            title: "撤销这笔" + e.mode + "？",
+                            content:
+                              e.date +
+                              "　" +
+                              e.account +
+                              " · " +
+                              e.target +
+                              "　¥" +
+                              money(BigInt(e.cents)),
+                            okText: "确认撤销",
+                            cancelText: "取消",
+                            onOk: () => save(e.id),
+                          })
+                        }
+                      >
+                        <Undo2 size={15} />
+                      </Button>
+                    </div>
+                  );
+                })}
+                {shown.length === 0 && (
+                  <Empty
+                    image={Empty.PRESENTED_IMAGE_SIMPLE}
+                    description="所选范围暂无流水"
+                  />
+                )}
+                {shown.length > limit && (
+                  <Button block onClick={() => more(limit + 30)}>
+                    加载更多
+                  </Button>
+                )}
+              </section>
+              <aside className="overview-side">
+                <div className="summary">
+                  <div className="hero">
+                    <div>
+                      当前净资产（元）
+                      <Button type="text" onClick={() => showStructure(true)}>
+                        <ChartPie size={16} />
+                        资产结构
+                        <ChevronRight size={14} />
+                      </Button>
+                    </div>
+                    <b>{money(total - debt)}</b>
+                  </div>
+                  <article>
+                    <div>
+                      总资产<strong>{money(total)}</strong>
+                    </div>
+                    <div>
+                      总负债<strong>{money(debt)}</strong>
+                    </div>
+                    <div>
+                      可用现金<strong>{money(sum(cash))}</strong>
+                    </div>
+                  </article>
+                  <Trend data={data} value={total - debt} />
+                </div>
+                {panels.length > 1 && (
+                  <Segmented
+                    block
+                    options={panels}
+                    value={active}
+                    onChange={switchPanel}
+                  />
+                )}
+                {active === "持仓" && (
                   <Holdings
                     data={data}
                     estimate={(name) => {
@@ -591,16 +717,16 @@ export default function Dashboard({
                       select(name);
                     }}
                   />
-                </div>
-                <div>
-                  {month && month >= opening.date.slice(0, 7) && (
-                    <Budget
-                      key={month}
-                      month={month}
-                      data={data}
-                      categories={expense}
-                    />
-                  )}
+                )}
+                {active === "预算" && (
+                  <Budget
+                    key={month}
+                    month={month}
+                    data={data}
+                    categories={expense}
+                  />
+                )}
+                {active === "账户" && (
                   <section>
                     <h2>
                       <Wallet size={19} />
@@ -623,7 +749,7 @@ export default function Dashboard({
                       管理账户与期初余额
                     </Button>
                   </section>
-                </div>
+                )}
               </aside>
             </div>
           </>
