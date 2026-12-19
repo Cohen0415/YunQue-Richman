@@ -8,7 +8,16 @@ const assets = [
   "预付",
 ];
 const debts = ["信用卡", "房贷", "车贷", "其他借款", "应付款"];
+export type Profile = {
+  category: string;
+  liquid: boolean;
+  earning: boolean;
+  upkeep: boolean;
+  depreciating: boolean;
+  personal: boolean;
+};
 type Row = {
+  profile?: Profile | null;
   position?: import("./positions").Position | null;
   quote?: string;
   name: string;

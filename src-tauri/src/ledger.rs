@@ -4,7 +4,18 @@ use std::collections::HashSet;
 pub const SCHEMA: &str = include_str!("../migrations/001.sql");
 pub type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 #[derive(Serialize, Deserialize, Debug)]
+pub struct Profile {
+    pub category: String,
+    pub liquid: bool,
+    pub earning: bool,
+    pub upkeep: bool,
+    pub depreciating: bool,
+    pub personal: bool,
+}
+
+#[derive(Serialize, Deserialize, Debug)]
 pub struct Account {
+    pub profile: Option<Profile>,
     pub name: String,
     pub kind: String,
     pub cents: String,
@@ -36,6 +47,7 @@ pub fn read(db: &Connection) -> Result<Option<Book>> {
     let mut rows = stmt
         .query_map([revision], |r| {
             Ok(Account {
+                profile: None,
                 position: None,
                 name: r.get(0)?,
                 kind: r.get(1)?,
@@ -46,11 +58,49 @@ pub fn read(db: &Connection) -> Result<Option<Book>> {
     if db.table_exists(None, "opening_positions")? {
         crate::position::load(db, revision, &mut rows)?;
     }
+    if db.table_exists(None, "asset_profiles")? {
+        let mut stmt=db.prepare("SELECT a.name,p.category,p.liquid,p.earning,p.upkeep,p.depreciating,p.personal FROM asset_profiles p JOIN accounts a ON a.id=p.account_id JOIN opening_accounts o ON o.account_id=a.id WHERE o.voucher_id=?")?;
+        let mut records = stmt.query([revision])?;
+        while let Some(r) = records.next()? {
+            let name: String = r.get(0)?;
+            let row = rows
+                .iter_mut()
+                .find(|a| a.name == name)
+                .ok_or("找不到资产账户")?;
+            row.profile = Some(Profile {
+                category: r.get(1)?,
+                liquid: r.get(2)?,
+                earning: r.get(3)?,
+                upkeep: r.get(4)?,
+                depreciating: r.get(5)?,
+                personal: r.get(6)?,
+            });
+        }
+    }
     Ok(Some(Book {
         revision,
         date,
         rows,
     }))
+}
+
+fn save_profiles(db: &Connection, rows: &[Account]) -> Result<()> {
+    if !db.table_exists(None, "asset_profiles")? {
+        return Ok(());
+    }
+    db.execute("DELETE FROM asset_profiles", [])?;
+    for row in rows {
+        let Some(p) = &row.profile else { continue };
+        if !matches!(
+            row.kind.as_str(),
+            "现金" | "银行" | "电子钱包" | "投资" | "实物资产" | "应收款" | "预付"
+        ) || p.category.chars().count() > 24
+        {
+            return Err("请检查资产分类".into());
+        }
+        db.execute("INSERT INTO asset_profiles VALUES ((SELECT id FROM accounts WHERE name=? AND kind=?),?,?,?,?,?,?)",params![row.name,row.kind,p.category.trim(),p.liquid,p.earning,p.upkeep,p.depreciating,p.personal])?;
+    }
+    Ok(())
 }
 
 // 借方为正，贷方为负。零余额账户只登记，不生成零金额分录。
@@ -68,6 +118,25 @@ pub fn save(db: &mut Connection, mut book: Book) -> Result<Book> {
         return Err("账本已更新，请重新打开".into());
     }
     if let Some(prev) = old {
+        // 资产属性是当前标签，不改写已结账期间的期初凭证。
+        if prev.date == book.date
+            && prev.rows.len() == book.rows.len()
+            && prev.rows.iter().zip(&book.rows).all(|(a, b)| {
+                a.name == b.name
+                    && a.kind == b.kind
+                    && a.cents == b.cents
+                    && a.position == b.position
+            })
+        {
+            save_profiles(&tx, &book.rows)?;
+            tx.execute(
+                "INSERT INTO audit_logs(action,voucher_id,snapshot) VALUES ('资产分类',?,?)",
+                params![prev.revision, serde_json::to_string(&book)?],
+            )?;
+            let saved = read(&tx)?.ok_or("未找到建账凭证")?;
+            tx.commit()?;
+            return Ok(saved);
+        }
         tx.execute(
             "INSERT INTO vouchers(entry_date,kind,reversed_id) VALUES (?,'REVERSAL',?)",
             params![prev.date, prev.revision],
@@ -135,6 +204,7 @@ pub fn save(db: &mut Connection, mut book: Book) -> Result<Book> {
         }
         net += signed;
     }
+    save_profiles(&tx, &book.rows)?;
     if net != 0 {
         tx.execute("INSERT INTO postings VALUES (?,0,?)", params![id, -net])?;
     }
@@ -175,6 +245,7 @@ mod tests {
             ("现金", "零钱", "0"),
         ]
         .map(|(kind, name, cents)| Account {
+            profile: None,
             position: None,
             kind: kind.into(),
             name: name.into(),

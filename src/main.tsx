@@ -1,3 +1,4 @@
+import { AssetFields } from "./Assets";
 import Transfer from "./Transfer";
 import { OpeningPosition } from "./Holdings";
 import { decimal, pack, micros } from "./positions";
@@ -119,6 +120,7 @@ function App() {
         ...draft,
         rows: rows.map((r) => ({
           kind: r.kind,
+          profile: r.profile ?? null,
           name: r.name,
           position: r.position ? pack(r.position) : null,
           cents: String(parse(r.cents)),
@@ -171,6 +173,7 @@ function App() {
                 onChange={(e) =>
                   change(i, {
                     kind: e.target.value,
+                    profile: undefined,
                     position: undefined,
                     quote: undefined,
                   })
@@ -216,6 +219,13 @@ function App() {
                 <Trash2 size={16} />
                 移除
               </Button>
+              {asset && (
+                <AssetFields
+                  key={r.kind}
+                  row={r}
+                  update={(profile) => change(i, { profile })}
+                />
+              )}
               {["投资", "实物资产"].includes(r.kind) && (
                 <OpeningPosition row={r} update={(patch) => change(i, patch)} />
               )}

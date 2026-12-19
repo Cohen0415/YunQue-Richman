@@ -1,0 +1,110 @@
+.asset-fields {
+  grid-column: 1/-1;
+  color: var(--muted);
+  font-size: 13px;
+  padding: 0 4px 5px;
+}
+.asset-fields summary,
+.asset-groups summary {
+  cursor: pointer;
+  color: var(--primary);
+}
+.asset-fields summary span {
+  margin-left: 12px;
+  color: var(--muted);
+}
+.asset-options {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+.asset-options select {
+  height: 32px;
+}
+.asset-options .ant-checkbox-wrapper {
+  font-size: 13px;
+  gap: 0;
+}
+.asset-options .ant-checkbox-wrapper > span:last-child {
+  padding-inline: 5px 0;
+}
+.asset-options input {
+  height: 100%;
+  padding: 0;
+}
+.asset-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.asset-stats strong {
+  display: block;
+  margin-top: 6px;
+  font-size: 17px;
+  overflow-wrap: anywhere;
+}
+.coverage,
+.attribute-line,
+.asset-groups details div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.coverage {
+  border-radius: 9px;
+  background: var(--tint);
+  padding: 11px 13px;
+  margin-top: 15px;
+  flex-wrap: wrap;
+  color: var(--muted);
+}
+.coverage strong {
+  color: var(--primary);
+  margin-left: 4px;
+}
+.asset-groups {
+  margin: 12px 0;
+}
+.asset-groups summary {
+  display: grid;
+  grid-template-columns: 16px 1fr 20% 30%;
+  border-bottom: 1px solid var(--highlight);
+  padding: 10px 2px;
+}
+.asset-groups summary:before {
+  content: "▸";
+}
+.asset-groups details[open] summary:before {
+  content: "▾";
+}
+.asset-groups summary > :not(:first-child) {
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.asset-groups details div {
+  padding: 7px 4px 7px 20px;
+  background: var(--tint);
+}
+.attribute-line {
+  padding: 6px 0;
+}
+.attribute-line span:nth-child(2) {
+  flex: 1;
+  color: var(--muted);
+}
+.asset-overview p {
+  font-size: 13px;
+  line-height: 1.7;
+  margin: 10px 0;
+}
+.asset-overview h3 {
+  font-size: 14px;
+  margin: 16px 0 4px;
+}

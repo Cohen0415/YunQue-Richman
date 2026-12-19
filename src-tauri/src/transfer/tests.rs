@@ -14,12 +14,14 @@ fn setup(name: &str) -> Result<Connection> {
                     name: name.into(),
                     kind: "银行".into(),
                     cents: "100000".into(),
+                    profile: None,
                     position: None,
                 },
                 ledger::Account {
                     name: "黄金".into(),
                     kind: "投资".into(),
                     cents: "80000".into(),
+                    profile: None,
                     position: Some(Position {
                         unit: "克".into(),
                         quantity: "1000000".into(),
@@ -40,7 +42,19 @@ fn setup(name: &str) -> Result<Connection> {
         Some(BTreeMap::from([("餐饮".to_owned(), "60000".to_owned())])),
     )?;
     let rev = daily::snapshot(&db)?.revision;
-    manage::close(&mut db, "2024-01", rev)?;
+    let state = manage::close(&mut db, "2024-01", rev)?;
+    let mut book = state.opening;
+    book.rows[1].profile = Some(ledger::Profile {
+        category: "贵金属".into(),
+        liquid: true,
+        earning: false,
+        upkeep: false,
+        depreciating: false,
+        personal: false,
+    });
+    let saved = ledger::save(&mut db, book)?;
+    assert_eq!(saved.rows[1].profile.as_ref().unwrap().category, "贵金属");
+    assert_eq!(daily::snapshot(&db)?.revision, rev);
     Ok(db)
 }
 fn rows(db: &Connection) -> Result<serde_json::Value> {
@@ -51,6 +65,19 @@ fn prefs() -> Preferences {
         theme: "#2363ad".into(),
         guide: true,
     }
+}
+
+#[test]
+fn legacy_transfer_without_profiles() -> Result<()> {
+    let db = setup("活期")?;
+    let mut old = collect(&db, prefs())?;
+    old.version = "0.8.0".into();
+    old.tables.remove("asset_profiles");
+    let rebuilt = rebuild(&mut old)?;
+    let state = daily::snapshot(&rebuilt)?;
+    assert_eq!(state.closed, "2024-01");
+    assert!(state.opening.rows[1].profile.is_none());
+    Ok(())
 }
 
 #[test]

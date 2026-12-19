@@ -54,6 +54,14 @@ const valuation = report(revalued, "2025-01", false, "2025-01-31");
 assert.deepEqual(valuation.issues, []);
 assert.equal(valuation.net, jan.net);
 assert.equal(valuation.delta, jan.delta);
+assert.equal(valuation.passive, 0n);
+const rental = structuredClone(revalued);
+rental.entries.push({
+  mode: "收入", category: "租金", date: "2025-01-08",
+  lines: [["银行", "银行", "200000"], ["租金", "收入", "-200000"]],
+});
+assert.equal(report(rental, "2025-01", false, "2025-01-31").passive, 200000n);
+assert.equal(report(rental, "2025-02", true, "2025-02-28").passive, 0n);
 assert.equal(
   valuation.tables[0].at(-1).value,
   jan.tables[0].at(-1).value + 13000n,

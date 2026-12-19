@@ -225,11 +225,16 @@ export function report(
     accrual.net + noncash + prepaid + receivable + card - settled.net,
   );
   verify("现金结余与现金流不符", settled.net + capital - delta.value);
+  const passive = ["租金", "利息", "分红", "投资收益"].reduce(
+    (sum, key) => sum + (received.get(key)?.value ?? 0n),
+    0n,
+  );
   const selected = paid ? settled : accrual;
   const matching = (kinds: string[]) =>
     active.filter((e) => e.lines.some(([, k]) => kinds.includes(k)));
   return {
     ...selected,
+    passive,
     issues,
     accrual,
     settled,

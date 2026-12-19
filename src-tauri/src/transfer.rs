@@ -20,7 +20,7 @@ mod tests;
 const MAGIC: &[u8] = b"YUNQUE01";
 const LIMIT: usize = 64 * 1024 * 1024;
 // 按外键依赖顺序导入。最后写入结账日期，避免拦截历史凭证。
-const TABLES: [&str; 12] = [
+const TABLES: [&str; 13] = [
     "accounts",
     "vouchers",
     "postings",
@@ -32,6 +32,7 @@ const TABLES: [&str; 12] = [
     "opening_positions",
     "trade_quantities",
     "budgets",
+    "asset_profiles",
     "controls",
 ];
 #[derive(Serialize, Deserialize)]
@@ -102,6 +103,12 @@ fn rebuild(archive: &mut Archive) -> Result<Connection> {
     let tx = db.transaction()?;
     tx.execute_batch("DELETE FROM accounts;DELETE FROM controls;")?;
     for name in TABLES {
+        if name == "asset_profiles"
+            && archive.version.starts_with("0.8.")
+            && !archive.tables.contains_key(name)
+        {
+            continue;
+        }
         let cols = tx.prepare(&format!("SELECT * FROM {name}"))?.column_count();
         let placeholders = vec!["?"; cols].join(",");
         let mut stmt = tx.prepare(&format!("INSERT INTO {name} VALUES ({placeholders})"))?;

@@ -1,3 +1,4 @@
+import { AssetOverview } from "./Assets";
 import { Holdings } from "./Holdings";
 import { decimal, micros, market, price } from "./positions";
 import { ThemePicker } from "./Theme";
@@ -45,7 +46,7 @@ const expense = [
   "税费",
   "其他支出",
 ];
-const income = ["工资", "奖金", "投资收益", "租金", "其他收入"];
+const income = ["工资", "奖金", "投资收益", "租金", "利息", "分红", "其他收入"];
 import { automatic, report, type State } from "./reports";
 import Reports from "./ReportPage";
 import { LockButtons } from "./Protection";
@@ -121,7 +122,12 @@ export default function Dashboard({ onEdit }: { onEdit: () => void }) {
   const total = sum(assets),
     debt = sum(debts);
   const list = entries.filter((e) => !e.parent && e.date.startsWith(month));
-  const { incoming, out, issues } = report(data, month, paid, today);
+  const { incoming, out, issues, settled, passive } = report(
+    data,
+    month,
+    paid,
+    today,
+  );
   const shown = list.filter(
     (e) =>
       (!search ||
@@ -315,6 +321,15 @@ export default function Dashboard({ onEdit }: { onEdit: () => void }) {
             {!!issues.length && <p role="alert">{issues.join("；")}</p>}
             <div className="layout">
               <div>
+                <AssetOverview
+                  accounts={accounts}
+                  total={total}
+                  month={month}
+                  passive={passive}
+                  spending={settled.out}
+                  edit={onEdit}
+                  busy={busy}
+                />
                 <section className="history">
                   <h2>
                     交易流水 <small>{shown.length} 笔</small>

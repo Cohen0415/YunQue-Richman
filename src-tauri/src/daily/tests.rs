@@ -6,6 +6,7 @@ fn setup() -> Result<Connection> {
     let rows = [("银行", "10000"), ("现金", "0"), ("信用卡", "1000")]
         .into_iter()
         .map(|(k, c)| Account {
+            profile: None,
             position: None,
             name: k.into(),
             kind: k.into(),
@@ -115,6 +116,7 @@ fn joint_scenario_and_close() -> Result<()> {
     b.rows[0].cents = "2000000".into();
     b.rows[2].cents = "0".into();
     b.rows.push(Account {
+        profile: None,
         position: None,
         name: "房贷".into(),
         kind: "房贷".into(),
@@ -220,6 +222,7 @@ fn v2_history_and_investments() -> Result<()> {
     let rows = [("银行", "10000"), ("投资", "500")]
         .into_iter()
         .map(|(k, c)| Account {
+            profile: None,
             position: None,
             name: k.into(),
             kind: k.into(),
@@ -284,6 +287,7 @@ fn value_changes_and_reversal() -> Result<()> {
     let mut db = setup()?;
     let mut book = ledger::read(&db)?.unwrap();
     book.rows.push(Account {
+        profile: None,
         position: None,
         name: "车辆".into(),
         kind: "实物资产".into(),
@@ -322,6 +326,7 @@ fn position_cost_and_reversal() -> Result<()> {
         name: "黄金".into(),
         kind: "投资".into(),
         cents: "837000".into(),
+        profile: None,
         position: Some(crate::position::Position {
             unit: "克".into(),
             quantity: "10000000".into(),

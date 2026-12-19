@@ -3,7 +3,7 @@ use rusqlite::{params, Connection};
 use serde::{Deserialize, Serialize};
 
 // 数量单位为百万分之一，成本单位为分。IPC 使用字符串，避免 JS 精度损失。
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub struct Position {
     pub unit: String,
     pub quantity: String,
