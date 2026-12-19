@@ -14,7 +14,7 @@ import type { Item } from "./reports";
 import MonthPicker from "./MonthPicker";
 import { isMac, shortcut } from "./platform";
 import { AssetOverview } from "./Assets";
-import { Holdings } from "./Holdings";
+import { Holdings, portfolioRows } from "./Holdings";
 import { decimal, micros, market, price } from "./positions";
 import SettingsPage from "./SettingsPage";
 import { useState, useEffect } from "react";
@@ -213,10 +213,11 @@ export default function Dashboard({
       value: BigInt(balances[i]),
     }))
     .filter((a, i) => i < opening.rows.length || a.value !== 0n);
+  const portfolio = portfolioRows(data);
   const panels = [
     ...(month && month >= opening.date.slice(0, 7) ? ["预算"] : []),
     "账户",
-    ...(data.holdings?.some(Boolean) ? ["持仓"] : []),
+    ...(portfolio.length ? ["持仓"] : []),
   ];
   const active = panels.includes(panel) ? panel : "账户";
   const cash = assets.slice(0, 3);
@@ -1029,7 +1030,7 @@ export default function Dashboard({
                 )}
                 {active === "持仓" && (
                   <Holdings
-                    data={data}
+                    rows={portfolio}
                     estimate={(name) => {
                       open();
                       choose("资产估值");

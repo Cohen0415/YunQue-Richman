@@ -1,4 +1,4 @@
-import { AssetSettings, positionError } from "./Assets";
+import { AssetSettings, positionError, profileOf } from "./Assets";
 import Transfer from "./Transfer";
 import { decimal, pack } from "./positions";
 import { ThemeProvider } from "./Theme";
@@ -179,7 +179,13 @@ function App() {
                 onChange={(e) =>
                   change(i, {
                     kind: e.target.value,
-                    profile: undefined,
+                    profile:
+                      e.target.value === "投资"
+                        ? {
+                            ...profileOf({ ...r, kind: "投资", profile: null }),
+                            portfolio: true,
+                          }
+                        : undefined,
                     position: undefined,
                     quote: undefined,
                   })

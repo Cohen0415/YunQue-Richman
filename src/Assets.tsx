@@ -32,7 +32,7 @@ const flags = {
   personal: "自用",
 };
 const keys = Object.keys(flags) as (keyof typeof flags)[];
-function profileOf(row: Row): Profile {
+export function profileOf(row: Row): Profile {
   return (
     row.profile ?? {
       category: "",
@@ -77,6 +77,7 @@ export function AssetSettings({
   const [draft, setDraft] = useState<Row>();
   const [error, fail] = useState("");
   const p = profileOf(draft ?? row);
+  const included = p.portfolio ?? !!row.position;
   function update(patch: Partial<Row>) {
     setDraft({ ...row, ...draft, ...patch });
     fail("");
@@ -110,7 +111,9 @@ export function AssetSettings({
           onOk={() => {
             const issue = positionError(draft);
             if (issue) return fail(issue);
-            apply(draft);
+            if (["投资", "实物资产"].includes(row.kind)) {
+              apply({ ...draft, profile: { ...p, portfolio: included } });
+            } else apply(draft);
             setDraft(undefined);
           }}
         >
@@ -148,7 +151,12 @@ export function AssetSettings({
             </div>
           </div>
           {["投资", "实物资产"].includes(row.kind) && (
-            <OpeningPosition row={draft} update={update} />
+            <OpeningPosition
+              row={draft}
+              update={update}
+              included={included}
+              include={(portfolio) => update({ profile: { ...p, portfolio } })}
+            />
           )}
           {error && <p role="alert">{error}</p>}
         </Modal>

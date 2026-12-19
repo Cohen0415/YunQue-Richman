@@ -15,6 +15,7 @@ export type Profile = {
   upkeep: boolean;
   depreciating: boolean;
   personal: boolean;
+  portfolio?: boolean | null;
 };
 type Row = {
   profile?: Profile | null;

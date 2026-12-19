@@ -124,7 +124,10 @@ fn rebuild(archive: &mut Archive) -> Result<Connection> {
         let cols = tx.prepare(&format!("SELECT * FROM {name}"))?.column_count();
         let placeholders = vec!["?"; cols].join(",");
         let mut stmt = tx.prepare(&format!("INSERT INTO {name} VALUES ({placeholders})"))?;
-        for row in archive.tables.remove(name).ok_or("迁移文件缺少数据表")? {
+        for mut row in archive.tables.remove(name).ok_or("迁移文件缺少数据表")? {
+            if name == "asset_profiles" && row.len() == 7 {
+                row.push(Cell::Null);
+            }
             stmt.execute(params_from_iter(row.into_iter().map(|v| match v {
                 Cell::Int(n) => Value::Integer(n),
                 Cell::Text(s) => Value::Text(s),

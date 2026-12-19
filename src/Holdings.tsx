@@ -17,7 +17,11 @@ import "./holdings.css";
 export function OpeningPosition({
   row,
   update,
+  included,
+  include,
 }: {
+  included: boolean;
+  include: (value: boolean) => void;
   row: Row;
   update: (patch: Partial<Row>) => void;
 }) {
@@ -50,6 +54,14 @@ export function OpeningPosition({
           }
         />
         按数量管理
+        <Switch
+          size="small"
+          className="portfolio-toggle"
+          aria-label={"纳入投资持仓" + row.name}
+          checked={included}
+          onChange={include}
+        />
+        纳入投资持仓
       </div>
       {p && (
         <>
@@ -136,17 +148,25 @@ export function OpeningPosition({
   );
 }
 
+export function portfolioRows(data: State) {
+  return data.opening.rows.flatMap((a, i) => {
+    const p = data.holdings?.[i];
+    if (
+      !["投资", "实物资产"].includes(a.kind) ||
+      !(a.profile?.portfolio ?? !!p)
+    )
+      return [];
+    return [{ name: a.name, p, value: BigInt(data.balances[i]) }];
+  });
+}
+
 export function Holdings({
-  data,
+  rows,
   estimate,
 }: {
-  data: State;
+  rows: ReturnType<typeof portfolioRows>;
   estimate: (name: string) => void;
 }) {
-  const rows = data.opening.rows.flatMap((a, i) => {
-    const p = data.holdings?.[i];
-    return p ? [{ name: a.name, p, value: BigInt(data.balances[i]) }] : [];
-  });
   if (!rows.length) return null;
   return (
     <section className="holdings">
@@ -155,6 +175,20 @@ export function Holdings({
         我的持仓<small>{rows.length}</small>
       </h2>
       {rows.map(({ name, p, value }) => {
+        if (!p)
+          return (
+            <div key={name} className="holding">
+              <div>
+                <strong>{name}</strong>
+                <Button size="small" type="link" onClick={() => estimate(name)}>
+                  更新市值
+                </Button>
+              </div>
+              <div>
+                当前市值<span>{money(value)}</span>
+              </div>
+            </div>
+          );
         const q = BigInt(p.quantity),
           c = p.cost === null ? null : BigInt(p.cost);
         return (

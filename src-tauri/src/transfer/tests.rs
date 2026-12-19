@@ -51,6 +51,7 @@ fn setup(name: &str) -> Result<Connection> {
         upkeep: false,
         depreciating: false,
         personal: false,
+        portfolio: None,
     });
     let saved = ledger::save(&mut db, book)?;
     assert_eq!(saved.rows[1].profile.as_ref().unwrap().category, "贵金属");
@@ -138,5 +139,26 @@ fn reorder_closed_accounts_and_transfer() -> Result<()> {
     changed.rows[0].cents = "123".into();
     assert!(ledger::save(&mut db, changed).is_err());
     assert_eq!(ledger::read(&db)?.unwrap().rows[0].name, "黄金");
+    Ok(())
+}
+
+#[test]
+fn portfolio_visibility_survives_transfer_without_changing_positions() -> Result<()> {
+    let mut db = setup("活期")?;
+    let mut legacy = collect(&db, prefs())?;
+    legacy.tables.get_mut("asset_profiles").unwrap()[0].pop();
+    let old = rebuild(&mut legacy)?;
+    let mut book = ledger::read(&old)?.unwrap();
+    let profile = book.rows[1].profile.as_mut().unwrap();
+    assert_eq!(profile.portfolio, None);
+    profile.portfolio = Some(false);
+    let before = serde_json::to_value(daily::snapshot(&db)?)?;
+    ledger::save(&mut db, book)?;
+    let restored = rebuild(&mut collect(&db, prefs())?)?;
+    let after = serde_json::to_value(daily::snapshot(&restored)?)?;
+    assert_eq!(after["opening"]["rows"][1]["profile"]["portfolio"], false);
+    for field in ["holdings", "balances", "revision", "closed", "entries"] {
+        assert_eq!(after[field], before[field]);
+    }
     Ok(())
 }

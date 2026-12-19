@@ -11,6 +11,7 @@ pub struct Profile {
     pub upkeep: bool,
     pub depreciating: bool,
     pub personal: bool,
+    pub portfolio: Option<bool>,
 }
 
 #[derive(Serialize, Deserialize, Debug)]
@@ -59,7 +60,7 @@ pub fn read(db: &Connection) -> Result<Option<Book>> {
         crate::position::load(db, revision, &mut rows)?;
     }
     if db.table_exists(None, "asset_profiles")? {
-        let mut stmt=db.prepare("SELECT a.name,p.category,p.liquid,p.earning,p.upkeep,p.depreciating,p.personal FROM asset_profiles p JOIN accounts a ON a.id=p.account_id JOIN opening_accounts o ON o.account_id=a.id WHERE o.voucher_id=?")?;
+        let mut stmt=db.prepare("SELECT a.name,p.category,p.liquid,p.earning,p.upkeep,p.depreciating,p.personal,p.portfolio FROM asset_profiles p JOIN accounts a ON a.id=p.account_id JOIN opening_accounts o ON o.account_id=a.id WHERE o.voucher_id=?")?;
         let mut records = stmt.query([revision])?;
         while let Some(r) = records.next()? {
             let name: String = r.get(0)?;
@@ -74,6 +75,7 @@ pub fn read(db: &Connection) -> Result<Option<Book>> {
                 upkeep: r.get(4)?,
                 depreciating: r.get(5)?,
                 personal: r.get(6)?,
+                portfolio: r.get(7)?,
             });
         }
     }
@@ -98,7 +100,7 @@ fn save_profiles(db: &Connection, rows: &[Account]) -> Result<()> {
         {
             return Err("请检查资产分类".into());
         }
-        db.execute("INSERT INTO asset_profiles VALUES ((SELECT id FROM accounts WHERE name=? AND kind=?),?,?,?,?,?,?)",params![row.name,row.kind,p.category.trim(),p.liquid,p.earning,p.upkeep,p.depreciating,p.personal])?;
+        db.execute("INSERT INTO asset_profiles VALUES ((SELECT id FROM accounts WHERE name=? AND kind=?),?,?,?,?,?,?,?)",params![row.name,row.kind,p.category.trim(),p.liquid,p.earning,p.upkeep,p.depreciating,p.personal,p.portfolio])?;
     }
     Ok(())
 }
