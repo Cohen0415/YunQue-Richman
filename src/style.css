@@ -10,6 +10,12 @@ body {
     sans-serif;
   font-variant-numeric: tabular-nums;
 }
+header:has(.primary-nav) {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  box-shadow: 0 2px 8px #143e3008;
+}
 header {
   background: white;
   border-bottom: 1px solid #e3eae6;

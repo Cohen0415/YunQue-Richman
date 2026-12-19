@@ -1,3 +1,4 @@
+import TransactionTime from "./TransactionTime";
 import { useState } from "react";
 import { Button, Modal } from "antd";
 import { invoke } from "@tauri-apps/api/core";
@@ -137,12 +138,7 @@ export default function Journal({
           value={date}
           onChange={(e) => when(e.target.value)}
         />
-        <input
-          type="time"
-          aria-label="交易时间"
-          value={clock}
-          onChange={(e) => time(e.target.value)}
-        />
+        <TransactionTime value={clock} change={time} />
         <input
           style={{ flex: 1 }}
           placeholder="凭证摘要（必填）"

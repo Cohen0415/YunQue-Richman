@@ -1,3 +1,4 @@
+import TransactionTime from "./TransactionTime";
 import Reconcile from "./Reconcile";
 import { Fragment } from "react";
 import {
@@ -737,17 +738,18 @@ export default function Dashboard({
                     </Button>
                   </div>
                 )}
-                <div className={"line columns" + (selected ? " scoped" : "")}>
+                <div className="line columns">
                   <button onClick={() => orderBy(order === 0 ? 1 : 0)}>
                     {order < 2 ? "时间" : "日期时间"}
                     {order < 2 ? (order ? " ↑" : " ↓") : ""}
                   </button>
                   <span>分类 / 类型</span>
                   <span>账户</span>
-                  <span>{selected ? "交易后余额" : "备注"}</span>
+                  <span>备注</span>
                   <button onClick={() => orderBy(order === 4 ? 5 : 4)}>
                     金额{order >= 4 ? (order === 4 ? " ↓" : " ↑") : "（元）"}
                   </button>
+                  <span>交易后余额</span>
                   <span />
                 </div>
                 {!mode && error && <p role="alert">{error}</p>}
@@ -761,7 +763,7 @@ export default function Dashboard({
                     refunded.has(e.id) ||
                     lockedParents.has(e.id);
                   const refund = e.mode === "退款";
-                  const delta = movement?.delta;
+                  const delta = selected ? movement?.[0].delta : undefined;
                   const checked = selected && checkedIds.has(e.id);
 
                   const i = modes.indexOf(e.mode),
@@ -789,7 +791,7 @@ export default function Dashboard({
                         </div>
                       )}
                       <div
-                        className={"line" + (selected ? " scoped" : "")}
+                        className="line"
                         title={
                           e.recorded ? "记账时间 " + e.recorded : undefined
                         }
@@ -813,7 +815,7 @@ export default function Dashboard({
                           {refunded.has(e.id) && (
                             <p>已退 {money(refunded.get(e.id)!)}</p>
                           )}
-                          {selected && e.note && <p>{e.note}</p>}
+
                           {i >= 2
                             ? " · " +
                               (e.mode === "预付分摊" || e.mode === "跨期收入"
@@ -831,11 +833,7 @@ export default function Dashboard({
                               " 期"}
                         </div>
                         <div className="detail">
-                          {movement ? (
-                            <strong>{money(movement.balance)}</strong>
-                          ) : (
-                            e.note || "—"
-                          )}
+                          {e.note || "—"}
                           {e.quantity && (
                             <p>
                               {decimal(BigInt(e.quantity))}{" "}
@@ -895,6 +893,15 @@ export default function Dashboard({
                                   : (["−", "+"][i] ?? "")) +
                               money(BigInt(e.cents))}
                         </strong>
+                        <div className="after-balance">
+                          {movement?.map((m) => (
+                            <div key={m.name}>
+                              {(movement.length > 1 ||
+                                m.name !== e.account) && <p>{m.name}</p>}
+                              {money(m.balance)}
+                            </div>
+                          )) ?? "—"}
+                        </div>
                         <div className="entry-actions">
                           <Button
                             type="text"
@@ -1280,12 +1287,7 @@ export default function Dashboard({
           <div className="clock-tools">
             <label>
               交易时间
-              <input
-                type="time"
-                aria-label="交易时间"
-                value={clock}
-                onChange={(e) => time(e.target.value)}
-              />
+              <TransactionTime value={clock} change={time} />
             </label>
             <Button onClick={() => time(nowTime())}>现在</Button>
           </div>

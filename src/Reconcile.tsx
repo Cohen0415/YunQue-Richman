@@ -147,7 +147,7 @@ export default function Reconcile({
           {rows
             .filter((e) => !only || !checked.has(e.id))
             .map((e) => {
-              const { delta, balance } = records.get(e.id)!;
+              const [{ delta, balance }] = records.get(e.id)!;
               return (
                 <div className="check-row" key={e.id}>
                   <Checkbox

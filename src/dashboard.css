@@ -207,7 +207,10 @@
 }
 .line {
   display: grid;
-  grid-template-columns: 80px 1.1fr 1fr 1.2fr minmax(84px, 1fr) 62px;
+  grid-template-columns: 70px 1.1fr 1fr 1.4fr minmax(76px, 0.9fr) minmax(
+      90px,
+      1fr
+    ) 62px;
   gap: 10px;
   padding: clamp(13px, 1.1vw, 22px) var(--gutter);
   border-top: var(--rule);
@@ -292,7 +295,7 @@
 
 @media (max-width: 1200px) {
   .line {
-    grid-template-columns: 74px 1.2fr 1fr 1fr minmax(78px, 1fr) 62px;
+    grid-template-columns: 61px 1.2fr 1fr 1fr 84px 87px 62px;
     gap: 6px;
     font-size: 13px;
   }
@@ -342,7 +345,7 @@
   color: var(--muted);
   font-size: 13px;
 }
-.line.scoped > :nth-child(4) {
+.line > :nth-child(6) {
   text-align: right;
 }
 .clock-tools label {
@@ -394,4 +397,44 @@
   .find {
     width: 24%;
   }
+}
+
+.after-balance {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.after-balance p {
+  margin: 0;
+}
+.after-balance div + div {
+  margin-top: 5px;
+}
+.transaction-time.ant-picker {
+  height: 38px;
+  min-width: 112px;
+}
+.transaction-time-popup .ant-picker-time-panel .ant-picker-time-panel-column {
+  width: 80px;
+  overflow-y: scroll;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  scrollbar-width: auto;
+  scrollbar-color: auto;
+}
+.transaction-time-popup .ant-picker-time-panel .ant-picker-time-panel-column::-webkit-scrollbar {
+  width: 11px;
+}
+.transaction-time-popup .ant-picker-time-panel .ant-picker-time-panel-column::-webkit-scrollbar-track {
+  background: var(--tint);
+}
+.transaction-time-popup .ant-picker-time-panel .ant-picker-time-panel-column::-webkit-scrollbar-thumb {
+  background: #96aaa5;
+  border: 2px solid var(--tint);
+  border-radius: 8px;
+}
+.transaction-time-popup
+  .ant-picker-time-panel-cell
+  .ant-picker-time-panel-cell-inner {
+  text-align: center;
+  padding-inline: 0;
 }

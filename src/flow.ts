@@ -23,19 +23,30 @@ export function sorted(rows: Item[], order: number) {
   );
 }
 
-export function statement(data: State, name: string) {
-  const account = data.opening.rows.find((a) => a.name === name);
-  const result = new Map<number, { delta: bigint; balance: bigint }>();
-  if (!account) return result;
-  let balance = BigInt(account.cents);
+type Movement = { name: string; delta: bigint; balance: bigint };
+
+// 流水由后端按交易时间倒序返回。先按账户逐笔结算，再做展示筛选和排序。
+export function statement(data: State, filter = "") {
+  const accounts = new Map(
+    data.opening.rows
+      .filter((a) => !filter || a.name === filter)
+      .map((a) => [a.name, { kind: a.kind, balance: BigInt(a.cents) }]),
+  );
+  const result = new Map<number, Movement[]>();
   for (let i = data.entries.length - 1; i >= 0; i--) {
     const e = data.entries[i];
     if (e.parent) continue;
-    const line = e.lines.find(([n, k]) => n === name && k === account.kind);
-    if (!line) continue;
-    const delta = BigInt(line[2]) * (debts.includes(account.kind) ? -1n : 1n);
-    balance += delta;
-    result.set(e.id, { delta, balance });
+    const changes: Movement[] = [];
+    for (const [name, kind, cents] of e.lines) {
+      const account = accounts.get(name);
+      if (!account || account.kind !== kind) continue;
+      const delta = BigInt(cents) * (debts.includes(kind) ? -1n : 1n);
+      account.balance += delta;
+      const item = { name, delta, balance: account.balance };
+      if (name === e.account) changes.unshift(item);
+      else changes.push(item);
+    }
+    if (changes.length) result.set(e.id, changes);
   }
   return result;
 }
