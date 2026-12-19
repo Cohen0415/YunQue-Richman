@@ -1,6 +1,6 @@
 # 发布 Windows 版本
 
-普通分支推送不创建发布。推送到 `main`、向 `main` 提交 PR，或在 Actions 中手动运行 Windows 工作流，都会执行验证。只有推送匹配版本号的 `v*` 标签才会构建发布附件并创建草稿。
+普通分支推送不创建发布。推送到 `main`、向 `main` 提交 PR，或在 Actions 中手动运行 Windows 工作流，都会执行验证。只有推送匹配版本号的 `v*` 标签才会构建安装包并自动发布正式 Release。
 
 ## 首页下载按钮
 
@@ -11,7 +11,7 @@
 - `SHA256SUMS.txt`
 - `latest.json`（包含安装包签名和指向本次标签的下载地址）
 
-发布时使用正式 Release，勾选 **Set as the latest release**，不要勾选预发布。首次发布后在未登录浏览器里点击首页下载按钮，检查文件名与 SHA-256。草稿仅维护者可见。
+发布成功后，新版本自动标为 Latest，首页下载链接和 OTA 更新清单同步指向新版。首次发布后可在未登录浏览器里点击首页下载按钮，检查文件名与 SHA-256。
 
 ## 首次配置更新签名
 
@@ -25,22 +25,19 @@ Fork 独立发布时，先用 `npm run tauri -- signer generate --help` 查看�
 - 运行 [贡献指南](../CONTRIBUTING.md) 中的检查，并用虚构账本验证建账、记账、导出和恢复。升级时确认旧数据可以打开。
 - 推送 `main`，在 [GitHub Actions](https://github.com/Cohen0415/YunQue-Richman/actions) 确认 Windows 检查通过。
 
-## 生成草稿
+## 推送标签自动发布
 
-在已通过检查的提交上执行（以下以 0.6.0 为例）：
+在已通过检查的提交上执行，版本号取自 package.json：
 
 ```powershell
-git tag -a v0.6.0 -m "云雀记账 v0.6.0"
-git push origin v0.6.0
+$tag = "v" + (Get-Content package.json -Raw | ConvertFrom-Json).version
+git tag -a $tag -m "云雀记账 $tag"
+git push origin $tag
 ```
 
-工作流使用 GitHub 提供的令牌。构建任务只有读取权限；单独的草稿任务需要仓库允许 Actions 写入 Contents。标签版本不匹配时构建会停止。不要移动已经发布的标签。
+标签必须是新版本且与应用版本一致。请勿移动已发布的标签。构建任务只有读取权限；发布任务使用 GitHub 提供的令牌，需要 Actions 有 Contents 写入权限。
 
-在 [Releases](https://github.com/Cohen0415/YunQue-Richman/releases) 打开草稿，补充本次版本说明，下载附件核对 SHA-256，用测试环境试装。确认后手动点击 **Publish release**。代码仓库里不提交二进制安装包。
-
-## 手动上传（替代自动打包）
-
-在 [新建 Release](https://github.com/Cohen0415/YunQue-Richman/releases/new) 选择 **Choose a tag**，输入 `v0.6.0`，选择从 `main` 创建标签，标题填「云雀记账 v0.6.0」。把本地 `release/` 中上面列出的四个文件拖到附件区。上传完成后点击 **Publish release**。已有自动生成的草稿时，直接编辑该草稿，不要重复创建同名版本。
+Windows 任务完成测试、打包和签名验证后，发布任务校验 SHA-256，从 latest.json 提取本次更新说明，上传四个附件并公开发布。无需手动点击 Publish release。若标签指向旧版工作流，已生成的草稿仍需手动发布。
 
 ## 本地制作附件
 

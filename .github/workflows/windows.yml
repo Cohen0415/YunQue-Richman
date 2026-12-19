@@ -53,7 +53,7 @@ jobs:
             release/latest.json
           if-no-files-found: error
 
-  draft:
+  publish:
     needs: verify
     if: github.ref_type == 'tag' && github.event_name == 'push'
     runs-on: ubuntu-latest
@@ -64,11 +64,20 @@ jobs:
         with:
           name: windows-x64
           path: release
-      - name: Create draft release
+      - name: Publish Windows release
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          gh release create "$GITHUB_REF_NAME" release/* --verify-tag --draft \
-            --title "云雀记账 $GITHUB_REF_NAME" \
-            --notes "推荐 [下载 Windows 64 位安装包](https://github.com/$GH_REPO/releases/download/$GITHUB_REF_NAME/YunQue-Richman-windows-x64-setup.exe)，双击安装后打开云雀记账。也可 [下载免安装版](https://github.com/$GH_REPO/releases/download/$GITHUB_REF_NAME/YunQue-Richman-windows-x64-portable.zip)，解压后运行云雀记账.exe。升级前请备份账本。[更新日志](https://github.com/$GH_REPO/blob/$GITHUB_REF_NAME/CHANGELOG.md)"
+          cd release
+          tr -d '\r' < SHA256SUMS.txt | sha256sum --check -
+          installer=YunQue-Richman-windows-x64-setup.exe
+          portable=YunQue-Richman-windows-x64-portable.zip
+          base="https://github.com/$GH_REPO/releases/download/$GITHUB_REF_NAME"
+          echo "[下载安装包（Windows 64 位）]($base/$installer) · [下载免安装版]($base/$portable)" > notes.md
+          printf '\n## 本次更新\n\n' >> notes.md
+          jq -er '.notes | select(type == "string" and length > 0)' latest.json >> notes.md
+          gh release create "$GITHUB_REF_NAME" --verify-tag --latest \
+            --title "云雀记账 $GITHUB_REF_NAME" --notes-file notes.md \
+            "$installer" "$portable" SHA256SUMS.txt latest.json
