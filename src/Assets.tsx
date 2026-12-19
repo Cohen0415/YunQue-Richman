@@ -50,12 +50,6 @@ export function AssetFields({
   update: (p: Profile) => void;
 }) {
   const p = profileOf(row);
-  const example =
-    row.kind === "实物资产"
-      ? "汽车、自行车选交通工具，电脑选电子设备。折旧仅作标记，不自动扣减。"
-      : row.kind === "投资"
-        ? "黄金选贵金属。仅有价格波动的资产无需勾选产生被动收入。"
-        : "可同时勾选多项，属性仅用于分析。";
   return (
     <details
       className="asset-fields"
@@ -90,7 +84,7 @@ export function AssetFields({
           </Checkbox>
         ))}
       </div>
-      <p>{example}</p>
+      <p>分类和属性用于分析资产结构，不影响账户余额。属性可多选。</p>
     </details>
   );
 }
