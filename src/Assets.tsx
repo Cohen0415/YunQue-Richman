@@ -46,6 +46,14 @@ function profileOf(row: Row): Profile {
 }
 export function positionError(row: Row) {
   if (!row.position) return "";
+  if (row.position.buyPrice) {
+    if (micros(row.position.buyPrice) === null)
+      return "买入单价最多 12 位整数、6 位小数";
+    if (!micros(row.position.quantity))
+      return "填写买入单价时，期初数量须大于零";
+    if (parse(row.position.cost ?? "") === null)
+      return "买入总成本超出金额范围";
+  }
   const p = pack(row.position);
   if (
     !p ||

@@ -13,6 +13,8 @@ import {
   Plus,
   Trash2,
   ArrowRight,
+  ArrowUp,
+  ArrowDown,
   CalendarDays,
 } from "lucide-react";
 import "./style.css";
@@ -136,8 +138,16 @@ function App() {
       .map((r, i) => ({ r, i }))
       .filter(({ r }) => types.includes(r.kind));
     const asset = types === assets;
+    function move(index: number, offset: number) {
+      const from = list[index].i;
+      const to = list[index + offset]?.i;
+      if (to === undefined) return;
+      const next = [...rows];
+      [next[from], next[to]] = [next[to], next[from]];
+      update(next);
+    }
     return (
-      <section className={asset ? "asset-accounts" : undefined}>
+      <section className={asset ? "asset-accounts" : "debt-accounts"}>
         <h2>
           {asset ? <Wallet /> : <Landmark />}
           {title}
@@ -160,7 +170,7 @@ function App() {
             <span>操作</span>
           </div>
         )}
-        {list.map(({ r, i }) => (
+        {list.map(({ r, i }, index) => (
           <div key={i} className="row">
             <>
               <select
@@ -197,6 +207,26 @@ function App() {
                 }
               />
               <div className="row-actions">
+                <div className="account-order">
+                  <Button
+                    type="text"
+                    title="上移"
+                    aria-label={"上移 " + (r.name || r.kind)}
+                    disabled={index === 0 || busy}
+                    onClick={() => move(index, -1)}
+                  >
+                    <ArrowUp size={16} />
+                  </Button>
+                  <Button
+                    type="text"
+                    title="下移"
+                    aria-label={"下移 " + (r.name || r.kind)}
+                    disabled={index === list.length - 1 || busy}
+                    onClick={() => move(index, 1)}
+                  >
+                    <ArrowDown size={16} />
+                  </Button>
+                </div>
                 {asset && (
                   <AssetSettings row={r} apply={(next) => change(i, next)} />
                 )}

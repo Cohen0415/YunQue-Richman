@@ -122,6 +122,7 @@ export default function Dashboard({
   const [mode, choose] = useState("");
   const [source, select] = useState("");
   const [dest, to] = useState("");
+  const [buyPrice, setBuyPrice] = useState("");
   const [units, setUnits] = useState("");
   const [amount, fill] = useState("");
   const [date, when] = useState(today);
@@ -141,6 +142,7 @@ export default function Dashboard({
   function open() {
     choose("支出");
     setUnits("");
+    setBuyPrice("");
     fill("");
     rate("");
     attribute("");
@@ -265,14 +267,19 @@ export default function Dashboard({
     current = BigInt(balances[index] ?? 0);
   const sold = mode === "投资赎回";
   const count = micros(units);
+  const buying = holding && mode === "投资买入";
   const computed =
-    holding && valuation
-      ? market(qty, amount)
-      : holding && sold
-        ? qty && count
-          ? money((current * count + qty / 2n) / qty).replaceAll(",", "")
-          : ""
-        : amount;
+    buying && buyPrice
+      ? count
+        ? market(count, buyPrice)
+        : ""
+      : holding && valuation
+        ? market(qty, amount)
+        : holding && sold
+          ? qty && count
+            ? money((current * count + qty / 2n) / qty).replaceAll(",", "")
+            : ""
+          : amount;
   async function save(undo: number | null = null) {
     const n = parse(computed);
     if (!undo && holding) {
@@ -280,6 +287,8 @@ export default function Dashboard({
         return fail("请检查持仓和单价，最多六位小数");
       if (!valuation && (!count || (sold && count > qty)))
         return fail("请检查交易数量，最多六位小数，不能超出可赎回数量");
+      if (buying && buyPrice && micros(buyPrice) === null)
+        return fail("买入单价最多 12 位整数、6 位小数");
       if (sold && !n) return fail("赎回市值不足一分，请检查估值和赎回数量");
     }
     if (!undo && mode === "偿还贷款" && (parse(interest) === null || !interest))
@@ -791,6 +800,7 @@ export default function Dashboard({
                 onClick={() => {
                   if (m !== mode) {
                     setUnits("");
+                    setBuyPrice("");
                     if (holding || m === "资产估值") fill("");
                   }
                   choose(m);
@@ -806,20 +816,27 @@ export default function Dashboard({
           </div>
           <input
             id="amount"
-            aria-label={holding && valuation ? "最新单价" : "金额"}
+            aria-label={
+              holding && valuation ? "最新单价" : buying ? "买入总成本" : "金额"
+            }
             inputMode="decimal"
             readOnly={!!holding && sold}
             placeholder={
-              holding && valuation
-                ? "最新单价（元 / " + holding.unit + "）"
-                : holding && sold
-                  ? "按赎回数量计算"
-                  : valuation
-                    ? "新的资产总价值"
-                    : "¥ 0.00"
+              buying
+                ? "买入总成本（元）"
+                : holding && valuation
+                  ? "最新单价（元 / " + holding.unit + "）"
+                  : holding && sold
+                    ? "按赎回数量计算"
+                    : valuation
+                      ? "新的资产总价值"
+                      : "¥ 0.00"
             }
-            value={holding && sold ? computed : amount}
-            onChange={(e) => fill(e.target.value)}
+            value={valuation ? amount : computed}
+            onChange={(e) => {
+              setBuyPrice("");
+              fill(e.target.value);
+            }}
             required
           />
           {category && (
@@ -870,6 +887,7 @@ export default function Dashboard({
                 value={target}
                 onChange={(e) => {
                   setUnits("");
+                  setBuyPrice("");
                   to(e.target.value);
                 }}
               >
@@ -895,6 +913,20 @@ export default function Dashboard({
                   />
                 </label>
               )}
+              {buying && (
+                <label className="trade-input">
+                  买入单价（元 / {holding.unit}）
+                  <input
+                    inputMode="decimal"
+                    value={buyPrice}
+                    placeholder="选填，按数量自动计算总成本"
+                    onChange={(e) => {
+                      setBuyPrice(e.target.value);
+                      fill("");
+                    }}
+                  />
+                </label>
+              )}
               <p>
                 持有 {decimal(qty)} {holding.unit} · 账面单价{" "}
                 {price(current, qty) || "—"} 元
@@ -907,7 +939,7 @@ export default function Dashboard({
                   ? "输入每" + holding.unit + "的最新价格，估值只调整净资产。"
                   : sold
                     ? "按账面市值比例转入收款账户。请先按成交价更新估值，已计入市值的收益不要重复记收入。"
-                    : "上方金额填本次买入总成本，含手续费。"}
+                    : "有手续费时，可直接修改上方总成本，以实际支付金额为准。"}
               </p>
             </>
           )}

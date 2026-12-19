@@ -1,6 +1,11 @@
 import { money, parse } from "./model";
 
-export type Position = { unit: string; quantity: string; cost: string | null };
+export type Position = {
+  unit: string;
+  quantity: string;
+  cost: string | null;
+  buyPrice?: string;
+};
 export function micros(s: string) {
   if (!/^\d{1,12}(\.\d{0,6})?$/.test(s)) return null;
   const [whole, part = ""] = s.split(".");
@@ -18,6 +23,18 @@ export function market(qty: bigint, quote: string) {
   return p === null
     ? ""
     : money((qty * p + 5000000000n) / 10000000000n).replaceAll(",", "");
+}
+// 单价是录入方式，入账仍使用按分舍入的总成本。
+export function withCost(p: Position, patch: Partial<Position>): Position {
+  const next = { ...p, ...patch };
+  if (patch.cost !== undefined) {
+    delete next.buyPrice;
+  } else if (next.buyPrice || patch.buyPrice !== undefined) {
+    const quantity = micros(next.quantity);
+    next.cost =
+      quantity && next.buyPrice ? market(quantity, next.buyPrice) : "";
+  }
+  return next;
 }
 export function pack(p: Position) {
   const quantity = micros(p.quantity);

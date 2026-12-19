@@ -107,3 +107,33 @@ fn roundtrip_and_rollback() -> Result<()> {
     std::fs::remove_dir_all(dir)?;
     Ok(())
 }
+
+#[test]
+fn reorder_closed_accounts_and_transfer() -> Result<()> {
+    let mut db = setup("活期")?;
+    let before = daily::snapshot(&db)?;
+    let mut book = ledger::read(&db)?.unwrap();
+    book.rows.swap(0, 1);
+    let saved = ledger::save(&mut db, book)?;
+    assert_eq!(saved.revision, before.opening.revision);
+    let restored = rebuild(&mut collect(&db, prefs())?)?;
+    let after = daily::snapshot(&restored)?;
+    assert_eq!(after.revision, before.revision);
+    assert_eq!(after.closed, before.closed);
+    assert_eq!(after.opening.rows[0].name, "黄金");
+    assert_eq!(
+        after.opening.rows[0].profile.as_ref().unwrap().category,
+        "贵金属"
+    );
+    let before = serde_json::to_value(before)?;
+    let after = serde_json::to_value(after)?;
+    assert_eq!(after["holdings"][0], before["holdings"][1]);
+    assert_eq!(after["balances"][0], before["balances"][1]);
+    assert_eq!(after["balances"][1], before["balances"][0]);
+    let mut changed = saved;
+    changed.rows.swap(0, 1);
+    changed.rows[0].cents = "123".into();
+    assert!(ledger::save(&mut db, changed).is_err());
+    assert_eq!(ledger::read(&db)?.unwrap().rows[0].name, "黄金");
+    Ok(())
+}

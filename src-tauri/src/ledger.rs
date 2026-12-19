@@ -1,6 +1,6 @@
 use rusqlite::{params, Connection, OptionalExtension, TransactionBehavior};
 use serde::{Deserialize, Serialize};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 pub const SCHEMA: &str = include_str!("../migrations/001.sql");
 pub type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 #[derive(Serialize, Deserialize, Debug)]
@@ -118,20 +118,47 @@ pub fn save(db: &mut Connection, mut book: Book) -> Result<Book> {
         return Err("账本已更新，请重新打开".into());
     }
     if let Some(prev) = old {
-        // 资产属性是当前标签，不改写已结账期间的期初凭证。
+        // 仅顺序和分类变化时保留原凭证。按名称一一匹配，不能重复利用同一账户。
+        let mut previous: HashMap<_, _> = prev.rows.iter().map(|a| (&a.name, a)).collect();
         if prev.date == book.date
             && prev.rows.len() == book.rows.len()
-            && prev.rows.iter().zip(&book.rows).all(|(a, b)| {
-                a.name == b.name
-                    && a.kind == b.kind
-                    && a.cents == b.cents
-                    && a.position == b.position
+            && book.rows.iter().all(|b| {
+                previous.remove(&b.name).is_some_and(|a| {
+                    a.kind == b.kind && a.cents == b.cents && a.position == b.position
+                })
             })
         {
+            let reordered = prev
+                .rows
+                .iter()
+                .zip(&book.rows)
+                .any(|(a, b)| a.name != b.name);
+            if reordered {
+                // opening_accounts 的行序决定展示顺序，账户 ID 和分录均不变。
+                tx.execute(
+                    "DELETE FROM opening_accounts WHERE voucher_id=?",
+                    [prev.revision],
+                )?;
+                let mut insert = tx.prepare(
+                    "INSERT INTO opening_accounts(voucher_id,account_id)
+                     VALUES (?,(SELECT id FROM accounts WHERE name=? AND kind=?))",
+                )?;
+                for row in &book.rows {
+                    insert.execute(params![prev.revision, row.name, row.kind])?;
+                }
+            }
             save_profiles(&tx, &book.rows)?;
             tx.execute(
-                "INSERT INTO audit_logs(action,voucher_id,snapshot) VALUES ('资产分类',?,?)",
-                params![prev.revision, serde_json::to_string(&book)?],
+                "INSERT INTO audit_logs(action,voucher_id,snapshot) VALUES (?,?,?)",
+                params![
+                    if reordered {
+                        "账户排序"
+                    } else {
+                        "资产分类"
+                    },
+                    prev.revision,
+                    serde_json::to_string(&book)?
+                ],
             )?;
             let saved = read(&tx)?.ok_or("未找到建账凭证")?;
             tx.commit()?;

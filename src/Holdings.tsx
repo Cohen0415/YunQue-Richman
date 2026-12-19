@@ -5,6 +5,7 @@ import { money, parse, type Row } from "./model";
 import {
   decimal,
   market,
+  withCost,
   micros,
   pack,
   price,
@@ -26,7 +27,7 @@ export function OpeningPosition({
   const valid = p && pack(p);
   function change(patch: Partial<Position>, quote = row.quote) {
     if (!p) return;
-    const position = { ...p, ...patch };
+    const position = withCost(p, patch);
     const qty = micros(position.quantity);
     update({
       position,
@@ -54,17 +55,6 @@ export function OpeningPosition({
         <>
           <div className="position-fields">
             <label>
-              期初市值（元）
-              <input
-                inputMode="decimal"
-                placeholder="可按单价计算"
-                value={row.cents}
-                onChange={(e) =>
-                  update({ cents: e.target.value, quote: undefined })
-                }
-              />
-            </label>
-            <label>
               单位
               <select
                 value={p.unit}
@@ -85,16 +75,7 @@ export function OpeningPosition({
               />
             </label>
             <label>
-              买入总成本（元）
-              <input
-                inputMode="decimal"
-                value={p.cost ?? ""}
-                placeholder="选填，未知可留空"
-                onChange={(e) => change({ cost: e.target.value })}
-              />
-            </label>
-            <label>
-              期初单价（元）
+              期初单价（元 / {p.unit}）
               <input
                 inputMode="decimal"
                 value={row.quote ?? ""}
@@ -106,6 +87,39 @@ export function OpeningPosition({
                 onChange={(e) => change({}, e.target.value)}
               />
             </label>
+            <label>
+              期初市值（元）
+              <input
+                inputMode="decimal"
+                placeholder="可按单价计算"
+                value={row.cents}
+                onChange={(e) =>
+                  update({ cents: e.target.value, quote: undefined })
+                }
+              />
+            </label>
+            <label>
+              买入单价（元 / {p.unit}）
+              <input
+                inputMode="decimal"
+                value={p.buyPrice ?? ""}
+                placeholder={
+                  q && valid && valid.cost !== null
+                    ? "折合 " + price(BigInt(valid.cost), q)
+                    : "选填，未知可留空"
+                }
+                onChange={(e) => change({ buyPrice: e.target.value })}
+              />
+            </label>
+            <label>
+              买入总成本（元）
+              <input
+                inputMode="decimal"
+                value={p.cost ?? ""}
+                placeholder="自动计算或直接填写"
+                onChange={(e) => change({ cost: e.target.value })}
+              />
+            </label>
           </div>
           <p>
             {valid && value !== null && row.cents
@@ -114,7 +128,7 @@ export function OpeningPosition({
                 (valid.cost === null
                   ? "　未填成本，不计算盈亏"
                   : "　浮动盈亏 " + profit(value, BigInt(valid.cost)))
-              : "数量和单价最多 6 位小数。输入单价自动计算余额，或直接填写期初市值。"}
+              : "数量和单价最多 6 位小数，市值和成本自动计算到分。"}
           </p>
         </>
       )}

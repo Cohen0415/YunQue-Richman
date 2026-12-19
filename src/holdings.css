@@ -21,14 +21,6 @@
   gap: 12px;
   margin-top: 12px;
 }
-.position-fields label:first-child {
-  grid-column: 1/-1;
-  display: flex;
-  justify-content: space-between;
-}
-.position-fields label:first-child input {
-  width: 48%;
-}
 .position-fields label {
   display: grid;
   min-width: 0;

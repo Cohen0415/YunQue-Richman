@@ -1,5 +1,20 @@
 .asset-accounts .row {
-  grid-template-columns: 20% 1fr 26% 148px;
+  grid-template-columns: 18% minmax(0, 1fr) 23% 210px;
+}
+.debt-accounts .row {
+  grid-template-columns: 18% minmax(0, 1fr) 23% 146px;
+}
+.account-order {
+  display: flex;
+  border-right: 1px solid var(--highlight);
+  padding-right: 5px;
+}
+.account-order .ant-btn {
+  padding: 0;
+  width: 28px;
+}
+.account-order .ant-btn:not(:disabled) {
+  color: var(--primary);
 }
 .row-actions {
   display: flex;
