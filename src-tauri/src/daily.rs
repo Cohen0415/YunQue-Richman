@@ -8,7 +8,7 @@ mod tests;
 
 pub fn init(db: &mut Connection, dir: &Path) -> Result<()> {
     let version: i64 = db.query_row("PRAGMA user_version", [], |r| r.get(0))?;
-    if version > 10 {
+    if version > 11 {
         return Err("请用新版云雀打开账本".into());
     }
     db.execute_batch("PRAGMA foreign_keys=ON")?;
@@ -150,6 +150,21 @@ pub fn init(db: &mut Connection, dir: &Path) -> Result<()> {
         tx.execute_batch(include_str!("../migrations/010.sql"))?;
         tx.commit()?;
     }
+    if version < 11 {
+        if version == 10 {
+            db.backup(
+                "main",
+                dir.join(format!(
+                    "ledger-v10-{}.db",
+                    chrono::Local::now().timestamp_micros()
+                )),
+                None,
+            )?;
+        }
+        let tx = db.transaction()?;
+        tx.execute_batch(include_str!("../migrations/011.sql"))?;
+        tx.commit()?;
+    }
     Ok(())
 }
 
@@ -233,6 +248,7 @@ struct Entry {
 }
 #[derive(Serialize)]
 pub struct State {
+    plan: crate::plan::Plan,
     pub opening: Book,
     checks: HashMap<String, Check>,
     pub closed: String,
@@ -466,6 +482,7 @@ pub fn snapshot(db: &Connection) -> Result<State> {
         );
     }
     Ok(State {
+        plan: crate::plan::read(db)?,
         checks,
         closed,
         issues,

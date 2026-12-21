@@ -9,6 +9,7 @@ mod ledger;
 mod manage;
 mod manual;
 mod position;
+mod plan;
 mod transfer;
 mod updates;
 use ledger::Book;
@@ -129,6 +130,7 @@ fn main() {
             updates::install_update,
             transfer::export_transfer,
             transfer::import_transfer,
+            plan::save_plan,
             load_book,
             save_book,
             activity,

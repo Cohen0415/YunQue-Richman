@@ -1,3 +1,4 @@
+import Terms from "./TermSettings";
 import MonthPicker from "./MonthPicker";
 import WorkspaceNav from "./WorkspaceNav";
 import {
@@ -85,12 +86,14 @@ export default function BookManagement({
         select={select}
         items={[
           ["账户清单", Wallet, data.opening.rows.length],
+          ["期限与储备", Landmark],
           ["预付分摊", Layers, plans.length],
           ["期间管理", CalendarDays],
           ["操作记录", History],
         ]}
       />
       <div className="workspace-content">
+        {pane === "期限与储备" && <Terms data={data} set={set} />}
         {pane === "账户清单" && (
           <section className="account-register">
             <div className="register-toolbar">

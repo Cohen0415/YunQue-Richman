@@ -19,6 +19,7 @@ export type Item = {
   lines: [string, string, string][];
 };
 export type State = {
+  plan?: import("./plan").Plan;
   checks?: Record<
     string,
     { checked: number[]; completed: string | null; balance: string | null }

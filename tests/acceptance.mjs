@@ -139,3 +139,11 @@ for (const paid of [true,false]) {
  assert.equal(after.endCash,before.endCash+18n);
 }
 console.log("通过：退款冲减支出、现金流和双口径报表核对");
+
+import {splitTerm} from "../src/terms.ts";
+const loan={name:"房贷",kind:"房贷"};
+const rule={...loan,scope:"split",month:"2025-01",amount:"2000000",reserve:false};
+assert.equal(splitTerm([rule],loan,10000000n,"2024-12").unknown,10000000n);
+const parts=splitTerm([rule],loan,10000000n,"2025-01");
+assert.deepEqual([parts.current,parts.long,parts.unknown],[2000000n,8000000n,0n]);
+assert.equal(splitTerm([rule],loan,150n,"2025-02").current,150n);

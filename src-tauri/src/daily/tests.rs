@@ -537,7 +537,7 @@ fn upgrade_v8_keeps_unknown_time_and_restores_backup() -> Result<()> {
     let mut db = setup()?;
     let old = add(&mut db, "支出", "银行", "餐饮", "235", "2025-01-01")?;
     db.execute_batch(
-        "ALTER TABLE asset_profiles DROP COLUMN portfolio; DROP TABLE event_details; DROP TABLE reconciliations; PRAGMA user_version=8;",
+        "DROP TABLE finance_plan; ALTER TABLE asset_profiles DROP COLUMN portfolio; DROP TABLE event_details; DROP TABLE reconciliations; PRAGMA user_version=8;",
     )?;
     let dir = tempfile::tempdir()?;
     init(&mut db, dir.path())?;

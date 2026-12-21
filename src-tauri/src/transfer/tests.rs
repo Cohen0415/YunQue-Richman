@@ -74,6 +74,7 @@ fn legacy_transfer_without_profiles() -> Result<()> {
     let db = setup("活期")?;
     let mut old = collect(&db, prefs())?;
     old.version = "0.8.0".into();
+    old.tables.remove("finance_plan");
     old.tables.remove("asset_profiles");
     old.tables.remove("event_details");
     old.tables.remove("reconciliations");
@@ -160,5 +161,18 @@ fn portfolio_visibility_survives_transfer_without_changing_positions() -> Result
     for field in ["holdings", "balances", "revision", "closed", "entries"] {
         assert_eq!(after[field], before[field]);
     }
+    Ok(())
+}
+
+#[test]
+fn plan_survives_transfer() -> Result<()> {
+    let db = setup("储备")?;
+    db.execute(
+        "INSERT INTO finance_plan VALUES(1,3,?)",
+        [r#"{"targets":{"2026":"12345"}}"#],
+    )?;
+    let mut a = collect(&db, prefs())?;
+    let rebuilt = rebuild(&mut a)?;
+    assert_eq!(rows(&db)?, rows(&rebuilt)?);
     Ok(())
 }

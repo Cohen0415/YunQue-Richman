@@ -203,7 +203,7 @@ export function AssetOverview({
       {" "}
       <div className="asset-stats">
         <div>
-          流动资产<strong>{money(sum(tagged("liquid")))}</strong>
+          可快速变现资产<strong>{money(sum(tagged("liquid")))}</strong>
         </div>
         <div>
           生息资产<strong>{money(earning)}</strong>
