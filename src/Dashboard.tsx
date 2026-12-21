@@ -71,6 +71,11 @@ const modes = [
   "投资买入",
   "投资赎回",
   "资产估值",
+  "取得借款",
+  "借出款项",
+  "收回借款",
+  "非现金赠与",
+  "投资卖出",
 ];
 const icons = [ArrowUpRight, ArrowDownLeft, ArrowLeftRight, CreditCard];
 const symbols = new Map<string, LucideIcon>(
@@ -316,7 +321,7 @@ export default function Dashboard({
     choose(e.mode);
     select(e.account);
     to(["预付分摊", "跨期收入"].includes(e.mode) ? e.category : e.target);
-    rate(numeric(e.interest || "0"));
+    rate(numeric(e.fee ?? (e.interest || "0")));
     write(e.note);
     spread(String(children.length || 12));
     attribute(children[0]?.date ?? "");
@@ -330,12 +335,17 @@ export default function Dashboard({
     );
   }
   const valuation = mode === "资产估值";
-  const sources = valuation
-    ? accounts.filter((a) => ["投资", "实物资产"].includes(a.kind))
-    : accounts.filter(
-        (a) =>
-          cash.includes(a.kind) || (mode === "支出" && a.kind === "信用卡"),
-      );
+  const gift = mode === "非现金赠与",
+    sale = mode === "投资卖出",
+    receivable = ["借出款项", "收回借款"].includes(mode),
+    borrowing = mode === "取得借款";
+  const sources =
+    valuation || gift
+      ? accounts.filter((a) => ["投资", "实物资产"].includes(a.kind))
+      : accounts.filter(
+          (a) =>
+            cash.includes(a.kind) || (mode === "支出" && a.kind === "信用卡"),
+        );
   const account =
     mode === "退款" && original
       ? original.account
@@ -352,11 +362,19 @@ export default function Dashboard({
         .filter((a) =>
           mode === "转账"
             ? cash.includes(a.kind) && a.name !== account
-            : mode === "偿还贷款"
-              ? ["房贷", "车贷", "其他借款"].includes(a.kind)
-              : mode.startsWith("投资")
-                ? a.kind === "投资"
-                : a.kind === "信用卡",
+            : receivable
+              ? a.kind === "应收款" &&
+                opening.rows.some((row) => row.name === a.name)
+              : sale
+                ? a.kind === "投资" &&
+                  !!data.holdings?.[
+                    opening.rows.findIndex((row) => row.name === a.name)
+                  ]
+                : mode === "偿还贷款" || borrowing
+                  ? ["房贷", "车贷", "其他借款"].includes(a.kind)
+                  : mode.startsWith("投资")
+                    ? a.kind === "投资"
+                    : a.kind === "信用卡",
         )
         .map((a) => a.name);
   const addingInvestment = mode === "投资买入" && (creating || !options.length);
@@ -364,38 +382,51 @@ export default function Dashboard({
     ? investmentName.trim()
     : mode === "退款" && original
       ? original.target
-      : valuation
-        ? "估值变动"
-        : options.includes(dest)
-          ? dest
-          : (options[0] ?? "");
+      : gift
+        ? "非现金赠与"
+        : valuation
+          ? "估值变动"
+          : options.includes(dest)
+            ? dest
+            : (options[0] ?? "");
   const index = addingInvestment
     ? -1
-    : opening.rows.findIndex((r) => r.name === (valuation ? account : target));
+    : opening.rows.findIndex(
+        (r) => r.name === (valuation || gift ? account : target),
+      );
   const holding = addingInvestment
     ? unit
       ? { unit, quantity: "0" }
       : undefined
-    : valuation || mode.startsWith("投资")
+    : valuation || gift || mode.startsWith("投资")
       ? data.holdings?.[index]
       : undefined;
   const qty = BigInt(holding?.quantity ?? 0),
     current = BigInt(balances[index] ?? 0);
-  const sold = mode === "投资赎回";
+  const sold = mode === "投资赎回" || sale;
   const count = micros(units);
   const buying = holding && mode === "投资买入";
   const priorSale =
-    editing?.mode === "投资赎回" &&
+    editing?.mode === mode &&
+    sold &&
     editing.target === target &&
     editing.quantity;
   const available = qty + (priorSale ? BigInt(priorSale) : 0n);
   const saleValue = current + (priorSale ? BigInt(editing!.cents) : 0n);
-  const computed =
-    editing?.valuation &&
-    valuation &&
-    account === editing.account &&
-    holding &&
-    amount === price(BigInt(editing.valuation), qty)
+  const gross =
+    sale && buyPrice && count ? parse(market(count, buyPrice)) : null;
+  const fee = sale ? parse(interest) : 0n;
+  const computed = sale
+    ? buyPrice
+      ? gross && fee !== null && gross > fee
+        ? numeric(String(gross - fee))
+        : ""
+      : amount
+    : editing?.valuation &&
+        valuation &&
+        account === editing.account &&
+        holding &&
+        amount === price(BigInt(editing.valuation), qty)
       ? numeric(editing.valuation)
       : buying && buyPrice
         ? count
@@ -426,6 +457,8 @@ export default function Dashboard({
     )
       return fail("账户名称已存在，请选择已有账户或更换名称");
     const n = parse(computed);
+    if (!undo && sale && (fee === null || (buyPrice && gross === null)))
+      return fail("请检查卖出单价和手续费");
     if (!undo && holding) {
       if (valuation && (!qty || micros(amount) === null))
         return fail("请检查持仓和单价，最多六位小数");
@@ -493,7 +526,8 @@ export default function Dashboard({
                 cents: String(n),
                 quantity: holding && !valuation ? String(count) : null,
                 note: note.trim(),
-                interest: String(parse(interest) ?? 0n),
+                interest: sale ? "0" : String(parse(interest) ?? 0n),
+                fee: sale ? String(fee) : null,
                 months: mode === "预付分摊" ? Number(months) : 0,
                 occurrence,
               },
@@ -874,11 +908,18 @@ export default function Dashboard({
                               {
                                 data.holdings?.[
                                   opening.rows.findIndex(
-                                    (a) => a.name === e.target,
+                                    (a) =>
+                                      a.name ===
+                                      (e.mode === "非现金赠与"
+                                        ? e.account
+                                        : e.target),
                                   )
                                 ]?.unit
                               }
                             </p>
+                          )}
+                          {e.realized != null && (
+                            <p>已实现 {money(BigInt(e.realized))} 元</p>
                           )}
                           {e.mode === "高级凭证" && (
                             <details>
@@ -1161,7 +1202,11 @@ export default function Dashboard({
                     if (m === mode) return;
                     setUnits("");
                     setBuyPrice("");
-                    if (holding || m === "资产估值") fill("");
+                    if (
+                      holding ||
+                      ["资产估值", "投资卖出", "非现金赠与"].includes(m)
+                    )
+                      fill("");
                     choose(m);
                     rate("");
                     attribute("");
@@ -1177,20 +1222,32 @@ export default function Dashboard({
           <input
             id="amount"
             aria-label={
-              holding && valuation ? "最新单价" : buying ? "买入总成本" : "金额"
+              sale
+                ? "实际到账"
+                : gift
+                  ? "受赠市值"
+                  : holding && valuation
+                    ? "最新单价"
+                    : buying
+                      ? "买入总成本"
+                      : "金额"
             }
             inputMode="decimal"
-            readOnly={!!holding && sold}
+            readOnly={!!holding && sold && !sale}
             placeholder={
-              buying
-                ? "买入总成本（元）"
-                : holding && valuation
-                  ? "最新单价（元 / " + holding.unit + "）"
-                  : holding && sold
-                    ? "按赎回数量计算"
-                    : valuation
-                      ? "新的资产总价值"
-                      : "¥ 0.00"
+              sale
+                ? "实际到账（扣除手续费后）"
+                : gift
+                  ? "受赠市值（元）"
+                  : buying
+                    ? "买入总成本（元）"
+                    : holding && valuation
+                      ? "最新单价（元 / " + holding.unit + "）"
+                      : holding && sold
+                        ? "按赎回数量计算"
+                        : valuation
+                          ? "新的资产总价值"
+                          : "¥ 0.00"
             }
             value={valuation ? amount : computed}
             onChange={(e) => {
@@ -1214,15 +1271,20 @@ export default function Dashboard({
           )}
           {mode !== "退款" && (
             <label>
-              {valuation
-                ? "估值账户"
-                : isIncome || mode === "投资赎回"
-                  ? "收款账户"
-                  : "付款账户"}
+              {gift
+                ? "受赠账户"
+                : valuation
+                  ? "估值账户"
+                  : isIncome || sold || borrowing || mode === "收回借款"
+                    ? "收款账户"
+                    : "付款账户"}
               <Choice
                 value={account}
                 onChange={(value) => {
-                  if (valuation) fill("");
+                  if (valuation || gift) {
+                    fill("");
+                    setUnits("");
+                  }
                   select(value);
                   if (!category && mode !== "投资买入") to("");
                 }}
@@ -1234,21 +1296,27 @@ export default function Dashboard({
               />
             </label>
           )}
-          {mode !== "退款" && !category && !valuation && (
+          {mode !== "退款" && !category && !valuation && !gift && (
             <label>
               {mode === "转账"
                 ? "转入账户"
-                : mode === "偿还贷款"
-                  ? "贷款账户"
-                  : mode.startsWith("投资")
-                    ? "投资账户"
-                    : "信用卡"}
+                : receivable
+                  ? "应收账户"
+                  : mode === "偿还贷款" || borrowing
+                    ? "贷款账户"
+                    : mode.startsWith("投资")
+                      ? "投资账户"
+                      : "信用卡"}
               <Choice<string | number>
                 value={addingInvestment ? -1 : target}
                 onChange={(value) => {
                   setUnits("");
                   setBuyPrice("");
                   fail("");
+                  if (sale) {
+                    fill("");
+                    rate("");
+                  }
                   setCreating(value === -1);
                   to(typeof value === "string" ? value : "");
                 }}
@@ -1331,9 +1399,10 @@ export default function Dashboard({
           {holding && (
             <>
               {!valuation && (
-                <div className={buying ? "purchase-fields" : undefined}>
+                <div className={buying || sale ? "purchase-fields" : undefined}>
                   <label className="trade-input">
-                    {sold ? "赎回" : "买入"}数量（{holding.unit}）
+                    {gift ? "受赠" : sale ? "卖出" : sold ? "赎回" : "买入"}
+                    数量（{holding.unit}）
                     <input
                       value={units}
                       onChange={(e) => setUnits(e.target.value)}
@@ -1342,13 +1411,17 @@ export default function Dashboard({
                       placeholder="最多六位小数"
                     />
                   </label>
-                  {buying && (
+                  {(buying || sale) && (
                     <label className="trade-input">
-                      买入单价（元 / {holding.unit}）
+                      {sale ? "卖出" : "买入"}单价（元 / {holding.unit}）
                       <input
                         inputMode="decimal"
                         value={buyPrice}
-                        placeholder="填单价自动计算总成本"
+                        placeholder={
+                          sale
+                            ? "填单价自动计算到账金额"
+                            : "填单价自动计算总成本"
+                        }
                         onChange={(e) => {
                           setBuyPrice(e.target.value);
                           fill("");
@@ -1357,6 +1430,17 @@ export default function Dashboard({
                     </label>
                   )}
                 </div>
+              )}
+              {sale && (
+                <label>
+                  手续费
+                  <input
+                    value={interest}
+                    placeholder="选填，单位：元"
+                    inputMode="decimal"
+                    onChange={(e) => rate(e.target.value)}
+                  />
+                </label>
               )}
               {!addingInvestment && (
                 <p>
@@ -1368,16 +1452,26 @@ export default function Dashboard({
                 </p>
               )}
               <p>
-                {valuation
-                  ? "输入每" + holding.unit + "的最新价格，估值只调整净资产。"
-                  : sold
-                    ? "按账面市值比例转入收款账户。请先按成交价更新估值，已计入市值的收益不要重复记收入。"
-                    : "有手续费时，可直接修改上方总成本，以实际支付金额为准。"}
+                {gift
+                  ? "按受赠日市值登记；无法确定成本时不计算持仓盈亏。"
+                  : sale
+                    ? "填写单价自动扣除手续费，也可直接填写净到账金额。按平均成本结转。"
+                    : valuation
+                      ? "输入每" +
+                        holding.unit +
+                        "的最新价格，估值只调整净资产。"
+                      : sold
+                        ? "按账面市值比例转入收款账户。请先按成交价更新估值，已计入市值的收益不要重复记收入。"
+                        : "有手续费时，可直接修改上方总成本，以实际支付金额为准。"}
               </p>
             </>
           )}
           {((!target && !addingInvestment) || !account) && (
-            <p>请先在「管理账户与期初余额」里添加所需账户。</p>
+            <p>
+              {sale && !target
+                ? "按成交价卖出需要按数量管理的投资账户。仅记金额的投资请用「投资赎回」。"
+                : "请先在「管理账户与期初余额」里添加所需账户。"}
+            </p>
           )}
           <label>
             {mode === "跨期收入" ? "到账日期" : "交易日期"}
@@ -1442,7 +1536,7 @@ export default function Dashboard({
               填写该项资产的新总价值。差额计入净资产调整，不计收支。每项资产请单独建一个账户。
             </p>
           )}
-          {mode.startsWith("投资") && !holding && (
+          {mode.startsWith("投资") && !sale && !holding && (
             <p>按本金记账，收益请另记「收入 → 投资收益」。</p>
           )}
           <label>

@@ -8,7 +8,7 @@ mod tests;
 
 pub fn init(db: &mut Connection, dir: &Path) -> Result<()> {
     let version: i64 = db.query_row("PRAGMA user_version", [], |r| r.get(0))?;
-    if version > 11 {
+    if version > 12 {
         return Err("请用新版云雀打开账本".into());
     }
     db.execute_batch("PRAGMA foreign_keys=ON")?;
@@ -165,6 +165,21 @@ pub fn init(db: &mut Connection, dir: &Path) -> Result<()> {
         tx.execute_batch(include_str!("../migrations/011.sql"))?;
         tx.commit()?;
     }
+    if version < 12 {
+        if version == 11 {
+            db.backup(
+                "main",
+                dir.join(format!(
+                    "ledger-v11-{}.db",
+                    chrono::Local::now().timestamp_micros()
+                )),
+                None,
+            )?;
+        }
+        let tx = db.transaction()?;
+        tx.execute_batch(include_str!("../migrations/012.sql"))?;
+        tx.commit()?;
+    }
     Ok(())
 }
 
@@ -229,12 +244,14 @@ pub struct Input {
     #[serde(default)]
     pub occurrence: String,
     pub quantity: Option<String>,
+    pub fee: Option<String>,
     #[serde(default)]
     pub clock: String,
     pub refund_of: Option<i64>,
 }
 #[derive(Serialize, Debug)]
 struct Entry {
+    realized: Option<String>,
     sort_id: i64,
     recorded: String,
     valuation: Option<String>,
@@ -283,13 +300,13 @@ pub fn snapshot(db: &Connection) -> Result<State> {
         amounts.push(0);
     }
     let mut stmt=db.prepare("SELECT t.id,t.entry_date,t.mode,t.note,t.cents,d.name,d.kind,c.name,c.kind,t.interest,t.parent,t.category,
-        (SELECT value FROM valuations WHERE voucher_id=t.id), coalesce(m.clock,''),m.refund_of,coalesce(m.sort_id,t.id),datetime(v.created_at,'localtime')
-        FROM events t JOIN accounts d ON d.id=t.debit JOIN accounts c ON c.id=t.credit
+        (SELECT value FROM valuations WHERE voucher_id=t.id), coalesce(m.clock,''),m.refund_of,coalesce(m.sort_id,t.id),datetime(v.created_at,'localtime'),(SELECT fee FROM movements WHERE voucher_id=t.id AND mode='投资卖出')
+        FROM all_events t JOIN accounts d ON d.id=t.debit JOIN accounts c ON c.id=t.credit
         JOIN vouchers v ON v.id=t.id LEFT JOIN event_details m ON m.voucher_id=t.id
         ORDER BY t.entry_date,coalesce(m.clock,''),coalesce(m.sort_id,t.id),t.id")?;
     let mut lines=db.prepare("SELECT a.name,a.kind,p.cents FROM postings p JOIN accounts a ON p.account_id=a.id WHERE p.voucher_id=? ORDER BY p.cents DESC")?;
     let mut quantities =
-        db.prepare("SELECT quantity,unit FROM trade_quantities WHERE voucher_id=?")?;
+        db.prepare("SELECT quantity,unit FROM trade_quantities WHERE voucher_id=?1 UNION ALL SELECT quantity,unit FROM movements WHERE voucher_id=?1 AND quantity IS NOT NULL")?;
     let mut rows = stmt.query([])?;
     let mut entries = Vec::new();
     let today = chrono::Local::now().date_naive().to_string();
@@ -309,7 +326,10 @@ pub fn snapshot(db: &Connection) -> Result<State> {
             (r.get(5)?, r.get(6)?, r.get(7)?, r.get(8)?);
         let interest: i64 = r.get(9)?;
         use rusqlite::OptionalExtension;
-        let trade = if matches!(mode.as_str(), "投资买入" | "投资赎回") {
+        let trade = if matches!(
+            mode.as_str(),
+            "投资买入" | "投资赎回" | "非现金赠与" | "投资卖出"
+        ) {
             quantities
                 .query_row([r.get::<_, i64>(0)?], |t| {
                     Ok((t.get::<_, i64>(0)?.to_string(), t.get::<_, String>(1)?))
@@ -318,6 +338,7 @@ pub fn snapshot(db: &Connection) -> Result<State> {
         } else {
             None
         };
+        let mut realized = None;
         let mut allocation = vec![];
         let details = lines
             .query_map([r.get::<_, i64>(0)?], |line| {
@@ -386,13 +407,26 @@ pub fn snapshot(db: &Connection) -> Result<State> {
                     continue;
                 }
                 if let Some(Some(position)) = holdings.get_mut(i) {
+                    let before = position
+                        .cost
+                        .as_deref()
+                        .map(str::parse::<i64>)
+                        .transpose()?;
                     position.apply(&mode, trade.as_ref(), amounts[i], delta)?;
+                    if matches!(mode.as_str(), "投资卖出" | "投资赎回") {
+                        if let (Some(basis), Some(left)) = (before, &position.cost) {
+                            realized = Some((n - basis + left.parse::<i64>()?).to_string());
+                        }
+                    }
                 } else if kind == "投资" && trade.is_some() {
                     return Err("存在已记录数量的交易，请保留期初持仓设置".into());
                 }
                 amounts[i] = amounts[i].checked_add(delta).ok_or("余额超限")?;
                 if mode == "资产估值" && amounts[i] != r.get::<_, i64>(12)? {
                     return Err("此更改会影响后续估值，请先按日期从后往前撤销估值".into());
+                }
+                if kind == "应收款" && mode == "收回借款" && amounts[i] < 0 {
+                    return Err("收回金额超过当时的应收余额".into());
                 }
                 if kind == "投资" && amounts[i] < 0 {
                     return Err("赎回本金超过投资余额，收益请另记为投资收益".into());
@@ -402,13 +436,22 @@ pub fn snapshot(db: &Connection) -> Result<State> {
         let (account, target) = if (mode == "资产估值" && dk != "净资产")
             || matches!(
                 mode.as_str(),
-                "退款" | "收入" | "跨期收入" | "确认收入" | "投资赎回"
+                "退款"
+                    | "收入"
+                    | "跨期收入"
+                    | "确认收入"
+                    | "投资赎回"
+                    | "投资卖出"
+                    | "取得借款"
+                    | "收回借款"
+                    | "非现金赠与"
             ) {
             (d, c)
         } else {
             (c, d)
         };
         entries.push(Entry {
+            realized,
             id: r.get(0)?,
             sort_id: r.get(15)?,
             recorded: r.get(16)?,
@@ -427,6 +470,7 @@ pub fn snapshot(db: &Connection) -> Result<State> {
                 months: 0,
                 occurrence: String::new(),
                 quantity: trade.map(|t| t.0),
+                fee: r.get::<_, Option<i64>>(17)?.map(|v| v.to_string()),
             },
             allocation,
             parent: r.get(10)?,
@@ -523,7 +567,8 @@ pub fn change(
     let (id, log, action) = match input {
         Some(x) => {
             let refreshed;
-            let current = if replacing && x.mode == "资产估值" {
+            let current = if replacing && matches!(x.mode.as_str(), "资产估值" | "投资卖出")
+            {
                 refreshed = snapshot(&tx)?;
                 &refreshed
             } else {
@@ -717,13 +762,105 @@ fn record(tx: &Connection, current: &State, x: &Input) -> Result<i64> {
         )?)
     };
     let cash = ["银行", "现金", "电子钱包"];
-    let a = if x.mode == "支出" {
+    let a = if x.mode == "非现金赠与" {
+        find(&x.account, &["投资", "实物资产"])?
+    } else if x.mode == "支出" {
         find(&x.account, &["银行", "现金", "电子钱包", "信用卡"])?
     } else {
         find(&x.account, &cash)?
     };
     let root = |lines: &[(i64, i64)]| post(tx, &x.date, &x.mode, &x.note, None, &x.target, lines);
     match x.mode.as_str() {
+        "取得借款" | "借出款项" | "收回借款" | "非现金赠与" | "投资卖出" => {
+            let (debit, credit) = match x.mode.as_str() {
+                "取得借款" => (a, find(&x.target, &["房贷", "车贷", "其他借款"])?),
+                "借出款项" => (find(&x.target, &["应收款"])?, a),
+                "收回借款" => (a, find(&x.target, &["应收款"])?),
+                "非现金赠与" => (a, -3),
+                _ => (a, find(&x.target, &["投资"])?),
+            };
+            let asset = if x.mode == "非现金赠与" {
+                &x.account
+            } else {
+                &x.target
+            };
+            let pos = current
+                .opening
+                .rows
+                .iter()
+                .position(|r| r.name == *asset)
+                .and_then(|i| current.holdings[i].as_ref());
+            let quantity = if pos.is_some() {
+                Some(x.quantity.as_ref().ok_or("请填写数量")?.parse::<i64>()?)
+            } else {
+                None
+            };
+            let (fee, carrying) = if x.mode == "投资卖出" {
+                let pos = pos.ok_or("仅按数量管理的投资可按成交价卖出")?;
+                let sold = quantity.ok_or("请填写卖出数量")?;
+                let qty = pos.quantity.parse::<i64>()?;
+                if sold <= 0 || sold > qty {
+                    return Err("请检查卖出数量".into());
+                }
+                let fee = x.fee.as_deref().unwrap_or("0").parse::<i64>()?;
+                if !(0..=99_999_999_999_999 - n).contains(&fee) {
+                    return Err("手续费或成交金额超出范围".into());
+                }
+                if current.entries.iter().any(|e| {
+                    (&e.input.date, &e.input.clock) > (&x.date, &x.clock)
+                        && e.lines
+                            .iter()
+                            .any(|(name, k, _)| name == asset && k == "投资")
+                }) {
+                    return Err("卖出时间不能早于该持仓最近一次变动".into());
+                }
+                let i = current
+                    .opening
+                    .rows
+                    .iter()
+                    .position(|r| r.name == *asset)
+                    .ok_or("投资账户不存在")?;
+                let book = current.balances[i].parse::<i64>()?;
+                let removed =
+                    ((book as i128 * sold as i128 + qty as i128 / 2) / qty as i128) as i64;
+                if removed <= 0 {
+                    return Err("结转价值不足一分，请先更新估值或调整卖出数量".into());
+                }
+                (fee, removed)
+            } else {
+                (0, n)
+            };
+            tx.execute(
+                "INSERT INTO vouchers(entry_date,kind) VALUES (?,'DAILY')",
+                [&x.date],
+            )?;
+            let id = tx.last_insert_rowid();
+            tx.execute(
+                "INSERT INTO movements VALUES(?,?,?,?,?,?,?,?,?)",
+                params![
+                    id,
+                    x.mode,
+                    x.note,
+                    debit,
+                    credit,
+                    n,
+                    quantity,
+                    pos.map(|p| &p.unit),
+                    fee
+                ],
+            )?;
+            tx.execute(
+                "INSERT INTO postings VALUES (?1,?2,?3),(?1,?4,?5)",
+                params![id, debit, n, credit, -carrying],
+            )?;
+            if carrying != n {
+                tx.execute(
+                    "INSERT INTO postings VALUES(?,-3,?)",
+                    params![id, carrying - n],
+                )?;
+            }
+            Ok(id)
+        }
         "预付分摊" => {
             if !(2..=360).contains(&x.months) || n < x.months as i64 {
                 return Err("分摊期数应为 2 至 360，每月至少一分".into());

@@ -84,7 +84,13 @@
   gap: 17px;
   padding-top: 14px;
 }
+.modes {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 7px;
+}
 .modes button {
+  padding-inline: 2px;
   flex: 1;
 }
 .categories {

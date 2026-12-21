@@ -147,3 +147,11 @@ assert.equal(splitTerm([rule],loan,10000000n,"2024-12").unknown,10000000n);
 const parts=splitTerm([rule],loan,10000000n,"2025-01");
 assert.deepEqual([parts.current,parts.long,parts.unknown],[2000000n,8000000n,0n]);
 assert.equal(splitTerm([rule],loan,150n,"2025-02").current,150n);
+
+const saleData=JSON.parse(readFileSync(file+".sale","utf8"));
+rmSync(file+".sale");
+const saleReport=report(saleData,"2024-02",false,"2024-02-29");
+assert.deepEqual(saleReport.issues,[]);
+assert.equal(saleReport.delta,389900n);
+assert.equal(saleReport.net,0n);
+assert.equal(saleReport.tables[0].at(-1).value,914900n);

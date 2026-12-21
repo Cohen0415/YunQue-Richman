@@ -75,6 +75,7 @@ fn legacy_transfer_without_profiles() -> Result<()> {
     let mut old = collect(&db, prefs())?;
     old.version = "0.8.0".into();
     old.tables.remove("finance_plan");
+    old.tables.remove("movements");
     old.tables.remove("asset_profiles");
     old.tables.remove("event_details");
     old.tables.remove("reconciliations");

@@ -20,7 +20,7 @@ mod tests;
 const MAGIC: &[u8] = b"YUNQUE01";
 const LIMIT: usize = 64 * 1024 * 1024;
 // 按外键依赖顺序导入。最后写入结账日期，避免拦截历史凭证。
-const TABLES: [&str; 16] = [
+const TABLES: [&str; 17] = [
     "accounts",
     "vouchers",
     "postings",
@@ -36,6 +36,7 @@ const TABLES: [&str; 16] = [
     "event_details",
     "reconciliations",
     "finance_plan",
+    "movements",
     "controls",
 ];
 #[derive(Serialize, Deserialize)]
@@ -108,7 +109,7 @@ fn rebuild(archive: &mut Archive) -> Result<Connection> {
     let tx = db.transaction()?;
     tx.execute_batch("DELETE FROM accounts;DELETE FROM controls;")?;
     for name in TABLES {
-        if name == "finance_plan"
+        if matches!(name, "finance_plan" | "movements")
             && !archive.tables.contains_key(name)
             && ["0.8.", "0.9.", "0.10.", "0.11.", "0.12."]
                 .iter()
@@ -252,7 +253,7 @@ fn restore(
     let source = rebuild(&mut archive)?;
     let book = ledger::read(&source)?.ok_or("迁移文件没有账本")?;
     let count = source.query_row(
-        "SELECT count(*) FROM events WHERE parent IS NULL",
+        "SELECT count(*) FROM all_events WHERE parent IS NULL",
         [],
         |r| r.get(0),
     )?;

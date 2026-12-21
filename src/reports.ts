@@ -1,5 +1,7 @@
 import type { Book } from "./model";
 export type Item = {
+  realized?: string | null;
+  fee?: string | null;
   clock?: string;
   recorded?: string;
   valuation?: string;
@@ -142,12 +144,14 @@ export function report(
         continue;
       }
       if (kind === "预付") prepaid -= n;
-      if (kind === "应收款") receivable -= n;
+      if (kind === "应收款" && !["借出款项", "收回借款"].includes(e.mode))
+        receivable -= n;
       if (kind === "信用卡") card -= n;
       if (
-        e.mode !== "资产估值" &&
+        !["资产估值", "非现金赠与", "投资卖出"].includes(e.mode) &&
         e.category !== "非现金" &&
-        ["投资", "实物资产", "房贷", "车贷", "其他借款"].includes(kind)
+        (["投资", "实物资产", "房贷", "车贷", "其他借款"].includes(kind) ||
+          (kind === "应收款" && ["借出款项", "收回借款"].includes(e.mode)))
       )
         capital -= n;
     }
@@ -168,9 +172,12 @@ export function report(
       );
       continue;
     }
-    const group = ["偿还贷款", "信用卡还款"].includes(m)
+    if (m === "投资卖出") capital += movement;
+    const group = ["偿还贷款", "信用卡还款", "取得借款"].includes(m)
       ? 2
-      : ["投资买入", "投资赎回"].includes(m) || label === "投资收益"
+      : ["投资买入", "投资卖出", "投资赎回", "借出款项", "收回借款"].includes(
+            m,
+          ) || ["投资收益", "利息", "分红", "租金"].includes(label)
         ? 1
         : 0;
     add(

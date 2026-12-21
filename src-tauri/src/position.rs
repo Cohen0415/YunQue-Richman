@@ -62,7 +62,7 @@ impl Position {
         if mode == "资产估值" && qty > 0 {
             return Ok(());
         }
-        if !matches!(mode, "投资买入" | "投资赎回") {
+        if !matches!(mode, "投资买入" | "投资赎回" | "非现金赠与" | "投资卖出") {
             return Err("持仓账户请使用投资买入、投资赎回或有持仓时的资产估值".into());
         }
         let (amount, unit) = trade
@@ -74,10 +74,12 @@ impl Position {
         if n <= 0 {
             return Err("交易数量必须大于零".into());
         }
-        let (remaining, basis) = if mode == "投资买入" {
+        let (remaining, basis) = if matches!(mode, "投资买入" | "非现金赠与") {
             (
                 qty.checked_add(n).ok_or("持仓数量超限")?,
-                if qty == 0 {
+                if mode == "非现金赠与" {
+                    None
+                } else if qty == 0 {
                     Some(delta)
                 } else {
                     cost.map(|c| c.checked_add(delta).ok_or("成本超限"))
