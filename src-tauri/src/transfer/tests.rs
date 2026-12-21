@@ -74,6 +74,7 @@ fn legacy_transfer_without_profiles() -> Result<()> {
     let db = setup("活期")?;
     let mut old = collect(&db, prefs())?;
     old.version = "0.8.0".into();
+    old.tables.remove("physical_events");
     old.tables.remove("finance_plan");
     old.tables.remove("movements");
     old.tables.remove("asset_profiles");
@@ -175,5 +176,24 @@ fn plan_survives_transfer() -> Result<()> {
     let mut a = collect(&db, prefs())?;
     let rebuilt = rebuild(&mut a)?;
     assert_eq!(rows(&db)?, rows(&rebuilt)?);
+    Ok(())
+}
+
+#[test]
+fn physical_events_roundtrip() -> Result<()> {
+    let mut db = setup("活期")?;
+    let mut rev = daily::snapshot(&db)?.revision;
+    for input in [
+        serde_json::json!({"date":"2024-02-01","mode":"资产购置","target":"自行车","account":"活期","cents":"20000","note":"","new_investment":{"category":"交通工具"}}),
+        serde_json::json!({"date":"2024-02-12","mode":"资产出售","target":"自行车","account":"活期","cents":"18000","fee":"300","note":"卖出"}),
+    ] {
+        rev = daily::change(&mut db, rev, Some(serde_json::from_value(input)?), None)?.revision;
+    }
+    let mut archive = collect(&db, prefs())?;
+    let restored = rebuild(&mut archive)?;
+    assert_eq!(rows(&db)?, rows(&restored)?);
+    let state = serde_json::to_value(daily::snapshot(&restored)?)?;
+    assert_eq!(state["entries"][0]["fee"], "300");
+    assert_eq!(state["balances"][2], "0");
     Ok(())
 }

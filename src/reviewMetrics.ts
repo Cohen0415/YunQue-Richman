@@ -56,9 +56,17 @@ export function review(
   const required = data.plan?.essential ?? [];
   const necessary = amount(result.paidOut, required);
   const hasReserve = terms.some((t) => t.rule?.reserve);
-  const service = active
-    .filter((e) => ["偿还贷款", "信用卡还款"].includes(e.mode))
-    .reduce((s, e) => s + BigInt(e.cents), 0n);
+  const paidOff = active
+    .filter((e) => e.mode === "资产出售")
+    .reduce(
+      (v, e) => v + BigInt(e.lines.find(([, k]) => k === "车贷")?.[2] ?? 0),
+      0n,
+    );
+  const service =
+    paidOff +
+    active
+      .filter((e) => ["偿还贷款", "信用卡还款"].includes(e.mode))
+      .reduce((s, e) => s + BigInt(e.cents), 0n);
   const recurring = amount(result.received, ["租金", "利息", "分红"]);
   const sales = active.filter((e) => ["投资卖出", "投资赎回"].includes(e.mode));
   const realized = sales.reduce((s, e) => s + BigInt(e.realized ?? 0), 0n);

@@ -119,7 +119,14 @@ const income = [
   "分红",
   "其他收入",
 ];
-import { automatic, report, type State } from "./reports";
+import PhysicalForm from "./PhysicalForm";
+import {
+  physicalModes,
+  archivedAssets,
+  automatic,
+  report,
+  type State,
+} from "./reports";
 import Review, { Reminder } from "./Review";
 import BookManagement from "./BookManagement";
 import Reports from "./ReportPage";
@@ -245,7 +252,8 @@ export default function Dashboard({
       value: BigInt(balances[i]),
     }))
     .filter((a, i) => i < opening.rows.length || a.value !== 0n);
-  const portfolio = portfolioRows(data);
+  const archived = archivedAssets(data);
+  const portfolio = portfolioRows(data).filter((a) => !archived.has(a.name));
   const panels = [
     ...(month && month >= opening.date.slice(0, 7) ? ["预算"] : []),
     "账户",
@@ -354,7 +362,11 @@ export default function Dashboard({
     borrowing = mode === "取得借款";
   const sources =
     valuation || gift
-      ? accounts.filter((a) => ["投资", "实物资产"].includes(a.kind))
+      ? accounts.filter(
+          (a) =>
+            ["投资", "实物资产"].includes(a.kind) &&
+            (!archived.has(a.name) || editing?.account === a.name),
+        )
       : accounts.filter(
           (a) =>
             cash.includes(a.kind) || (mode === "支出" && a.kind === "信用卡"),
@@ -810,7 +822,12 @@ export default function Dashboard({
                     onChange={(value) => type(value)}
                     options={[
                       { value: "", label: "全部类型" },
-                      ...choices([...modes, "退款", "高级凭证"]),
+                      ...choices([
+                        ...modes,
+                        ...physicalModes,
+                        "退款",
+                        "高级凭证",
+                      ]),
                     ]}
                   />
                   <Choice
@@ -913,12 +930,15 @@ export default function Dashboard({
                             <p>已退 {money(refunded.get(e.id)!)}</p>
                           )}
 
-                          {i >= 2
-                            ? " · " +
-                              (e.mode === "预付分摊" || e.mode === "跨期收入"
-                                ? e.category
-                                : e.target)
-                            : ""}
+                          {physicalModes.includes(e.mode) &&
+                          e.account !== e.target
+                            ? " · " + e.target
+                            : i >= 2
+                              ? " · " +
+                                (e.mode === "预付分摊" || e.mode === "跨期收入"
+                                  ? e.category
+                                  : e.target)
+                              : ""}
                           {e.mode === "偿还贷款" &&
                             " · 利息 " + money(BigInt(e.interest))}
                           {e.mode === "跨期收入" &&
@@ -946,6 +966,37 @@ export default function Dashboard({
                                 ]?.unit
                               }
                             </p>
+                          )}
+                          {e.mode === "资产出售" && (
+                            <>
+                              <p>
+                                处置损益{" "}
+                                {money(
+                                  -BigInt(
+                                    e.lines.find(
+                                      ([, k]) => k === "净资产",
+                                    )?.[2] ?? 0,
+                                  ),
+                                )}{" "}
+                                元
+                              </p>
+                              {BigInt(e.fee ?? 0) > 0n && (
+                                <p>费用 {money(BigInt(e.fee!))} 元</p>
+                              )}
+                              {e.loan && (
+                                <p>
+                                  结清 {e.loan} 本金{" "}
+                                  {money(
+                                    BigInt(
+                                      e.lines.find(
+                                        ([, k]) => k === "车贷",
+                                      )?.[2] ?? 0,
+                                    ),
+                                  )}{" "}
+                                  元
+                                </p>
+                              )}
+                            </>
                           )}
                           {e.realized != null && (
                             <p>已实现 {money(BigInt(e.realized))} 元</p>
@@ -1020,7 +1071,7 @@ export default function Dashboard({
                             trigger={["click"]}
                             menu={{
                               items: [
-                                ...(!refund
+                                ...(!refund && !physicalModes.includes(e.mode)
                                   ? [
                                       {
                                         key: "copy",
@@ -1155,18 +1206,22 @@ export default function Dashboard({
                       <Wallet size={19} />
                       当前余额
                     </h2>
-                    {accounts.map((a) => (
-                      <div className="balance" key={a.name}>
-                        <span>{a.name}</span>
-                        <strong
-                          className={
-                            debts.includes(a.kind) || a.value < 0n ? "red" : ""
-                          }
-                        >
-                          {displayBalance(a)}
-                        </strong>
-                      </div>
-                    ))}
+                    {accounts
+                      .filter((a) => !archived.has(a.name))
+                      .map((a) => (
+                        <div className="balance" key={a.name}>
+                          <span>{a.name}</span>
+                          <strong
+                            className={
+                              debts.includes(a.kind) || a.value < 0n
+                                ? "red"
+                                : ""
+                            }
+                          >
+                            {displayBalance(a)}
+                          </strong>
+                        </div>
+                      ))}
                     <Button block onClick={onEdit} disabled={busy}>
                       管理账户与期初余额
                     </Button>
@@ -1202,396 +1257,438 @@ export default function Dashboard({
             document.getElementById("amount")?.focus();
         }}
       >
-        <form
-          id="entry"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (!busy) save();
-          }}
-        >
-          {mode === "退款" ? (
-            <p>
-              原路退回 {account} · {target}　原支出 #
-              {editing?.refund_of ?? original?.id}
-              {!editing &&
-                original &&
-                "　可退 " +
-                  money(
-                    BigInt(original.cents) - (refunded.get(original.id) ?? 0n),
-                  ) +
-                  " 元"}
-            </p>
-          ) : (
-            <div className="modes">
-              {modes.map((m) => (
-                <Button
-                  key={m}
-                  type={mode === m ? "primary" : "default"}
-                  onClick={() => {
-                    if (m === mode) return;
+        {physicalModes.includes(mode) ? (
+          <PhysicalForm
+            key={mode}
+            data={data}
+            mode={mode}
+            editing={editing}
+            date={date}
+            when={when}
+            clock={clock}
+            time={time}
+            choose={choose}
+            back={() => choose("支出")}
+            busy={busy}
+            lock={lock}
+            done={(s) => {
+              set(s);
+              period(date.slice(0, 7));
+              filterBy("");
+              type("");
+              query("");
+              view("日常记账");
+              choose("");
+              fail("");
+            }}
+          />
+        ) : (
+          <form
+            id="entry"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!busy) save();
+            }}
+          >
+            {mode === "退款" ? (
+              <p>
+                原路退回 {account} · {target}　原支出 #
+                {editing?.refund_of ?? original?.id}
+                {!editing &&
+                  original &&
+                  "　可退 " +
+                    money(
+                      BigInt(original.cents) -
+                        (refunded.get(original.id) ?? 0n),
+                    ) +
+                    " 元"}
+              </p>
+            ) : (
+              <>
+                {" "}
+                <div className="modes">
+                  {modes.map((m) => (
+                    <Button
+                      key={m}
+                      type={mode === m ? "primary" : "default"}
+                      onClick={() => {
+                        if (m === mode) return;
+                        setUnits("");
+                        setBuyPrice("");
+                        if (
+                          holding ||
+                          ["资产估值", "投资卖出", "非现金赠与"].includes(m)
+                        )
+                          fill("");
+                        choose(m);
+                        rate("");
+                        attribute("");
+                        to("");
+                        fail("");
+                      }}
+                    >
+                      {m}
+                    </Button>
+                  ))}
+                </div>
+                {!editing && (
+                  <div className="asset-links">
+                    {physicalModes.map((m) => (
+                      <Button key={m} onClick={() => choose(m)}>
+                        {m}
+                      </Button>
+                    ))}
+                  </div>
+                )}
+              </>
+            )}
+            <input
+              id="amount"
+              aria-label={
+                sale
+                  ? "实际到账"
+                  : gift
+                    ? "受赠市值"
+                    : holding && valuation
+                      ? "最新单价"
+                      : buying
+                        ? "买入总成本"
+                        : "金额"
+              }
+              inputMode="decimal"
+              readOnly={!!holding && sold && !sale}
+              placeholder={
+                sale
+                  ? "实际到账（扣除手续费后）"
+                  : gift
+                    ? "受赠市值（元）"
+                    : buying
+                      ? "买入总成本（元）"
+                      : holding && valuation
+                        ? "最新单价（元 / " + holding.unit + "）"
+                        : holding && sold
+                          ? "按赎回数量计算"
+                          : valuation
+                            ? "新的资产总价值"
+                            : "¥ 0.00"
+              }
+              value={valuation ? amount : computed}
+              onChange={(e) => {
+                setBuyPrice("");
+                fill(e.target.value);
+              }}
+              required
+            />
+            {category && (
+              <div className="categories">
+                {options.map((o) => (
+                  <Button
+                    key={o}
+                    type={target === o ? "primary" : "default"}
+                    onClick={() => to(o)}
+                  >
+                    {o}
+                  </Button>
+                ))}
+              </div>
+            )}
+            {mode !== "退款" && (
+              <label>
+                {gift
+                  ? "受赠账户"
+                  : valuation
+                    ? "估值账户"
+                    : isIncome || sold || borrowing || mode === "收回借款"
+                      ? "收款账户"
+                      : "付款账户"}
+                <Choice
+                  value={account}
+                  onChange={(value) => {
+                    if (valuation || gift) {
+                      fill("");
+                      setUnits("");
+                    }
+                    select(value);
+                    if (!category && mode !== "投资买入") to("");
+                  }}
+                  aria-label="交易账户"
+                  options={sources.map((a) => ({
+                    value: a.name,
+                    label: a.name + " · " + displayBalance(a),
+                  }))}
+                />
+              </label>
+            )}
+            {mode !== "退款" && !category && !valuation && !gift && (
+              <label>
+                {mode === "转账"
+                  ? "转入账户"
+                  : receivable
+                    ? "应收账户"
+                    : mode === "偿还贷款" || borrowing
+                      ? "贷款账户"
+                      : mode.startsWith("投资")
+                        ? "投资账户"
+                        : "信用卡"}
+                <Choice<string | number>
+                  value={addingInvestment ? -1 : target}
+                  onChange={(value) => {
                     setUnits("");
                     setBuyPrice("");
-                    if (
-                      holding ||
-                      ["资产估值", "投资卖出", "非现金赠与"].includes(m)
-                    )
+                    fail("");
+                    if (sale) {
                       fill("");
-                    choose(m);
-                    rate("");
-                    attribute("");
-                    to("");
-                    fail("");
+                      rate("");
+                    }
+                    setCreating(value === -1);
+                    to(typeof value === "string" ? value : "");
                   }}
-                >
-                  {m}
-                </Button>
-              ))}
-            </div>
-          )}
-          <input
-            id="amount"
-            aria-label={
-              sale
-                ? "实际到账"
-                : gift
-                  ? "受赠市值"
-                  : holding && valuation
-                    ? "最新单价"
-                    : buying
-                      ? "买入总成本"
-                      : "金额"
-            }
-            inputMode="decimal"
-            readOnly={!!holding && sold && !sale}
-            placeholder={
-              sale
-                ? "实际到账（扣除手续费后）"
-                : gift
-                  ? "受赠市值（元）"
-                  : buying
-                    ? "买入总成本（元）"
-                    : holding && valuation
-                      ? "最新单价（元 / " + holding.unit + "）"
-                      : holding && sold
-                        ? "按赎回数量计算"
-                        : valuation
-                          ? "新的资产总价值"
-                          : "¥ 0.00"
-            }
-            value={valuation ? amount : computed}
-            onChange={(e) => {
-              setBuyPrice("");
-              fill(e.target.value);
-            }}
-            required
-          />
-          {category && (
-            <div className="categories">
-              {options.map((o) => (
-                <Button
-                  key={o}
-                  type={target === o ? "primary" : "default"}
-                  onClick={() => to(o)}
-                >
-                  {o}
-                </Button>
-              ))}
-            </div>
-          )}
-          {mode !== "退款" && (
-            <label>
-              {gift
-                ? "受赠账户"
-                : valuation
-                  ? "估值账户"
-                  : isIncome || sold || borrowing || mode === "收回借款"
-                    ? "收款账户"
-                    : "付款账户"}
-              <Choice
-                value={account}
-                onChange={(value) => {
-                  if (valuation || gift) {
-                    fill("");
-                    setUnits("");
-                  }
-                  select(value);
-                  if (!category && mode !== "投资买入") to("");
-                }}
-                aria-label="交易账户"
-                options={sources.map((a) => ({
-                  value: a.name,
-                  label: a.name + " · " + displayBalance(a),
-                }))}
-              />
-            </label>
-          )}
-          {mode !== "退款" && !category && !valuation && !gift && (
-            <label>
-              {mode === "转账"
-                ? "转入账户"
-                : receivable
-                  ? "应收账户"
-                  : mode === "偿还贷款" || borrowing
-                    ? "贷款账户"
-                    : mode.startsWith("投资")
-                      ? "投资账户"
-                      : "信用卡"}
-              <Choice<string | number>
-                value={addingInvestment ? -1 : target}
-                onChange={(value) => {
-                  setUnits("");
-                  setBuyPrice("");
-                  fail("");
-                  if (sale) {
-                    fill("");
-                    rate("");
-                  }
-                  setCreating(value === -1);
-                  to(typeof value === "string" ? value : "");
-                }}
-                aria-label="目标账户"
-                options={[
-                  ...options.map((o) => ({
-                    value: o,
-                    label:
-                      o +
-                      " · " +
-                      money(accounts.find((a) => a.name === o)!.value),
-                  })),
-                  ...(mode === "投资买入"
-                    ? [{ value: -1, label: "＋ 新增投资账户" }]
-                    : []),
-                ]}
-              />
-            </label>
-          )}
-          {addingInvestment && (
-            <div className="new-investment">
-              <label>
-                账户名称
-                <input
-                  required
-                  maxLength={40}
-                  placeholder="输入投资账户名称"
-                  value={investmentName}
-                  onChange={(e) => {
-                    setInvestmentName(e.target.value);
-                    fail("");
-                  }}
+                  aria-label="目标账户"
+                  options={[
+                    ...options.map((o) => ({
+                      value: o,
+                      label:
+                        o +
+                        " · " +
+                        money(accounts.find((a) => a.name === o)!.value),
+                    })),
+                    ...(mode === "投资买入"
+                      ? [{ value: -1, label: "＋ 新增投资账户" }]
+                      : []),
+                  ]}
                 />
               </label>
-              <div>
+            )}
+            {addingInvestment && (
+              <div className="new-investment">
                 <label>
-                  子分类
-                  <Choice
-                    aria-label="投资子分类"
-                    value={investmentKind}
-                    options={[
-                      { value: "", label: "未细分" },
-                      ...choices(categories.投资),
-                    ]}
-                    onChange={(value) => {
-                      setInvestmentKind(value);
-                      setUnit(
-                        (
-                          { 贵金属: "克", 股票: "股", 基金: "份" } as Record<
-                            string,
-                            string
-                          >
-                        )[value] ?? "",
-                      );
-                      setUnits("");
-                      setBuyPrice("");
+                  账户名称
+                  <input
+                    required
+                    maxLength={40}
+                    placeholder="输入投资账户名称"
+                    value={investmentName}
+                    onChange={(e) => {
+                      setInvestmentName(e.target.value);
+                      fail("");
                     }}
                   />
                 </label>
-                <label>
-                  计量单位
-                  <Choice
-                    aria-label="计量单位"
-                    value={unit}
-                    options={[
-                      { value: "", label: "仅记金额" },
-                      ...choices(positionUnits),
-                    ]}
-                    onChange={(value) => {
-                      setUnit(value);
-                      setUnits("");
-                      setBuyPrice("");
-                    }}
-                  />
-                </label>
-              </div>
-              <p>保存时创建零期初账户，并纳入投资持仓。</p>
-            </div>
-          )}
-          {holding && (
-            <>
-              {!valuation && (
-                <div className={buying || sale ? "purchase-fields" : undefined}>
-                  <label className="trade-input">
-                    {gift ? "受赠" : sale ? "卖出" : sold ? "赎回" : "买入"}
-                    数量（{holding.unit}）
-                    <input
-                      value={units}
-                      onChange={(e) => setUnits(e.target.value)}
-                      inputMode="decimal"
-                      required
-                      placeholder="最多六位小数"
+                <div>
+                  <label>
+                    子分类
+                    <Choice
+                      aria-label="投资子分类"
+                      value={investmentKind}
+                      options={[
+                        { value: "", label: "未细分" },
+                        ...choices(categories.投资),
+                      ]}
+                      onChange={(value) => {
+                        setInvestmentKind(value);
+                        setUnit(
+                          (
+                            { 贵金属: "克", 股票: "股", 基金: "份" } as Record<
+                              string,
+                              string
+                            >
+                          )[value] ?? "",
+                        );
+                        setUnits("");
+                        setBuyPrice("");
+                      }}
                     />
                   </label>
-                  {(buying || sale) && (
+                  <label>
+                    计量单位
+                    <Choice
+                      aria-label="计量单位"
+                      value={unit}
+                      options={[
+                        { value: "", label: "仅记金额" },
+                        ...choices(positionUnits),
+                      ]}
+                      onChange={(value) => {
+                        setUnit(value);
+                        setUnits("");
+                        setBuyPrice("");
+                      }}
+                    />
+                  </label>
+                </div>
+                <p>保存时创建零期初账户，并纳入投资持仓。</p>
+              </div>
+            )}
+            {holding && (
+              <>
+                {!valuation && (
+                  <div
+                    className={buying || sale ? "purchase-fields" : undefined}
+                  >
                     <label className="trade-input">
-                      {sale ? "卖出" : "买入"}单价（元 / {holding.unit}）
+                      {gift ? "受赠" : sale ? "卖出" : sold ? "赎回" : "买入"}
+                      数量（{holding.unit}）
                       <input
+                        value={units}
+                        onChange={(e) => setUnits(e.target.value)}
                         inputMode="decimal"
-                        value={buyPrice}
-                        placeholder={
-                          sale
-                            ? "填单价自动计算到账金额"
-                            : "填单价自动计算总成本"
-                        }
-                        onChange={(e) => {
-                          setBuyPrice(e.target.value);
-                          fill("");
-                        }}
+                        required
+                        placeholder="最多六位小数"
                       />
                     </label>
-                  )}
-                </div>
-              )}
-              {sale && (
-                <label>
-                  手续费
-                  <input
-                    value={interest}
-                    placeholder="选填，单位：元"
-                    inputMode="decimal"
-                    onChange={(e) => rate(e.target.value)}
-                  />
-                </label>
-              )}
-              {!addingInvestment && (
+                    {(buying || sale) && (
+                      <label className="trade-input">
+                        {sale ? "卖出" : "买入"}单价（元 / {holding.unit}）
+                        <input
+                          inputMode="decimal"
+                          value={buyPrice}
+                          placeholder={
+                            sale
+                              ? "填单价自动计算到账金额"
+                              : "填单价自动计算总成本"
+                          }
+                          onChange={(e) => {
+                            setBuyPrice(e.target.value);
+                            fill("");
+                          }}
+                        />
+                      </label>
+                    )}
+                  </div>
+                )}
+                {sale && (
+                  <label>
+                    手续费
+                    <input
+                      value={interest}
+                      placeholder="选填，单位：元"
+                      inputMode="decimal"
+                      onChange={(e) => rate(e.target.value)}
+                    />
+                  </label>
+                )}
+                {!addingInvestment && (
+                  <p>
+                    持有 {decimal(qty)} {holding.unit} · 账面单价{" "}
+                    {price(current, qty) || "—"} 元
+                    {valuation && computed && parse(computed) !== null
+                      ? " · 新市值 " + money(parse(computed)!) + " 元"
+                      : ""}
+                  </p>
+                )}
                 <p>
-                  持有 {decimal(qty)} {holding.unit} · 账面单价{" "}
-                  {price(current, qty) || "—"} 元
-                  {valuation && computed && parse(computed) !== null
-                    ? " · 新市值 " + money(parse(computed)!) + " 元"
-                    : ""}
+                  {gift
+                    ? "按受赠日市值登记；无法确定成本时不计算持仓盈亏。"
+                    : sale
+                      ? "填写单价自动扣除手续费，也可直接填写净到账金额。按平均成本结转。"
+                      : valuation
+                        ? "输入每" +
+                          holding.unit +
+                          "的最新价格，估值只调整净资产。"
+                        : sold
+                          ? "按账面市值比例转入收款账户。请先按成交价更新估值，已计入市值的收益不要重复记收入。"
+                          : "有手续费时，可直接修改上方总成本，以实际支付金额为准。"}
                 </p>
-              )}
+              </>
+            )}
+            {((!target && !addingInvestment) || !account) && (
               <p>
-                {gift
-                  ? "按受赠日市值登记；无法确定成本时不计算持仓盈亏。"
-                  : sale
-                    ? "填写单价自动扣除手续费，也可直接填写净到账金额。按平均成本结转。"
-                    : valuation
-                      ? "输入每" +
-                        holding.unit +
-                        "的最新价格，估值只调整净资产。"
-                      : sold
-                        ? "按账面市值比例转入收款账户。请先按成交价更新估值，已计入市值的收益不要重复记收入。"
-                        : "有手续费时，可直接修改上方总成本，以实际支付金额为准。"}
+                {sale && !target
+                  ? "按成交价卖出需要按数量管理的投资账户。仅记金额的投资请用「投资赎回」。"
+                  : "请先在「管理账户与期初余额」里添加所需账户。"}
               </p>
-            </>
-          )}
-          {((!target && !addingInvestment) || !account) && (
-            <p>
-              {sale && !target
-                ? "按成交价卖出需要按数量管理的投资账户。仅记金额的投资请用「投资赎回」。"
-                : "请先在「管理账户与期初余额」里添加所需账户。"}
-            </p>
-          )}
-          <label>
-            {mode === "跨期收入" ? "到账日期" : "交易日期"}
-            <DayPicker
-              label={mode === "跨期收入" ? "到账日期" : "交易日期"}
-
-              min={opening.date}
-              max={new Date().toLocaleDateString("sv-SE")}
-              value={date}
-              change={(value) => when(value)}
-            />
-          </label>
-          <div className="clock-tools">
+            )}
             <label>
-              交易时间
-              <TransactionTime value={clock} change={time} />
-            </label>
-            <Button onClick={() => time(nowTime())}>现在</Button>
-          </div>
-          {mode === "偿还贷款" && (
-            <label>
-              其中利息
-              <input
-                required
-                placeholder="上方填写还款总额，此处填利息"
-                value={interest}
-                onChange={(e) => rate(e.target.value)}
-              />
-            </label>
-          )}
-          {mode === "跨期收入" && (
-            <label>
-              归属日期
+              {mode === "跨期收入" ? "到账日期" : "交易日期"}
               <DayPicker
-                label="归属日期"
+                label={mode === "跨期收入" ? "到账日期" : "交易日期"}
 
                 min={opening.date}
-                max={date}
-                value={occurrence}
-                change={(value) => attribute(value)}
+                max={new Date().toLocaleDateString("sv-SE")}
+                value={date}
+                change={(value) => when(value)}
               />
             </label>
-          )}
-          {mode === "预付分摊" && (
-            <>
+            <div className="clock-tools">
               <label>
-                分摊月数
+                交易时间
+                <TransactionTime value={clock} change={time} />
+              </label>
+              <Button onClick={() => time(nowTime())}>现在</Button>
+            </div>
+            {mode === "偿还贷款" && (
+              <label>
+                其中利息
                 <input
                   required
-                  type="number"
-                  min={2}
-                  max={360}
-                  value={months}
-                  onChange={(e) => spread(e.target.value)}
+                  placeholder="上方填写还款总额，此处填利息"
+                  value={interest}
+                  onChange={(e) => rate(e.target.value)}
                 />
               </label>
-              <p>从付款当月开始，后续每月 1 日确认，尾差计入最后一期。</p>
-            </>
-          )}
-          {valuation && !holding && (
-            <p>
-              填写该项资产的新总价值。差额计入净资产调整，不计收支。每项资产请单独建一个账户。
-            </p>
-          )}
-          {mode.startsWith("投资") && !sale && !holding && (
-            <p>按本金记账，收益请另记「收入 → 投资收益」。</p>
-          )}
-          <label>
-            备注
-            <input
-              maxLength={200}
-              placeholder="选填"
-              value={note}
-              onChange={(e) => write(e.target.value)}
-            />
-          </label>
-          {mode === "信用卡还款" && (
-            <p>先抵扣期初欠款，再按消费先后抵扣。还款不重复计为支出。</p>
-          )}
-          {error && <p role="alert">{error}</p>}
-          <Button
-            type="primary"
-            htmlType="submit"
-            disabled={!target || !account}
-            loading={busy}
-            block
-            size="large"
-          >
-            {editing ? "保存修改" : "保存"}
-          </Button>
-        </form>
+            )}
+            {mode === "跨期收入" && (
+              <label>
+                归属日期
+                <DayPicker
+                  label="归属日期"
+
+                  min={opening.date}
+                  max={date}
+                  value={occurrence}
+                  change={(value) => attribute(value)}
+                />
+              </label>
+            )}
+            {mode === "预付分摊" && (
+              <>
+                <label>
+                  分摊月数
+                  <input
+                    required
+                    type="number"
+                    min={2}
+                    max={360}
+                    value={months}
+                    onChange={(e) => spread(e.target.value)}
+                  />
+                </label>
+                <p>从付款当月开始，后续每月 1 日确认，尾差计入最后一期。</p>
+              </>
+            )}
+            {valuation && !holding && (
+              <p>
+                填写该项资产的新总价值。差额计入净资产调整，不计收支。每项资产请单独建一个账户。
+              </p>
+            )}
+            {mode.startsWith("投资") && !sale && !holding && (
+              <p>按本金记账，收益请另记「收入 → 投资收益」。</p>
+            )}
+            <label>
+              备注
+              <input
+                maxLength={200}
+                placeholder="选填"
+                value={note}
+                onChange={(e) => write(e.target.value)}
+              />
+            </label>
+            {mode === "信用卡还款" && (
+              <p>先抵扣期初欠款，再按消费先后抵扣。还款不重复计为支出。</p>
+            )}
+            {error && <p role="alert">{error}</p>}
+            <Button
+              type="primary"
+              htmlType="submit"
+              disabled={!target || !account}
+              loading={busy}
+              block
+              size="large"
+            >
+              {editing ? "保存修改" : "保存"}
+            </Button>
+          </form>
+        )}
       </Modal>
     </>
   );

@@ -9,7 +9,7 @@ import {
 } from "lucide-react";
 import { invoke } from "@tauri-apps/api/core";
 import { money, parse } from "./model";
-import { report, type State } from "./reports";
+import { report, isArchived, type State } from "./reports";
 import { pending, periods, type Period } from "./recap";
 import { review } from "./reviewMetrics";
 import { emptyPlan, savePlan, type Plan } from "./plan";
@@ -128,21 +128,27 @@ export default function Review({
     () => report(data, month, false, today).balances,
     [data, month, today],
   );
-  const accounts = data.opening.rows.map((a) => {
-    const value = balances.get(a.name)!.value;
-    const asset = ["投资", "实物资产"].includes(a.kind);
-    const id = JSON.stringify([month, a.kind, a.name]);
-    const confirmed = plan.reviews[id] === String(value);
-    const valued =
-      asset &&
-      data.entries.some(
-        (e) =>
-          e.mode === "资产估值" &&
-          e.account === a.name &&
-          e.date.startsWith(month),
-      );
-    return { ...a, value, asset, id, confirmed, valued };
-  });
+  const accounts = data.opening.rows
+    .filter(
+      (a) =>
+        a.kind !== "实物资产" ||
+        !isArchived(balances.get(a.name)!.value, balances.get(a.name)!.items),
+    )
+    .map((a) => {
+      const value = balances.get(a.name)!.value;
+      const asset = ["投资", "实物资产"].includes(a.kind);
+      const id = JSON.stringify([month, a.kind, a.name]);
+      const confirmed = plan.reviews[id] === String(value);
+      const valued =
+        asset &&
+        data.entries.some(
+          (e) =>
+            e.mode === "资产估值" &&
+            e.account === a.name &&
+            e.date.startsWith(month),
+        );
+      return { ...a, value, asset, id, confirmed, valued };
+    });
   const stale =
     inventory &&
     completion &&
@@ -324,10 +330,14 @@ export default function Review({
               按实际余额逐项核对，投资与实物资产按当日价值确认。盘点不锁定账本。
             </p>
             <Progress
-              percent={Math.round(
-                (100 * accounts.filter((a) => a.confirmed).length) /
-                  accounts.length,
-              )}
+              percent={
+                !accounts.length
+                  ? 100
+                  : Math.round(
+                      (100 * accounts.filter((a) => a.confirmed).length) /
+                        accounts.length,
+                    )
+              }
               strokeColor="var(--primary)"
             />
             {accounts.map((a) => (

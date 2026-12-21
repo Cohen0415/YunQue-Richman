@@ -16,7 +16,7 @@ import {
 import { useEffect, useState } from "react";
 import { Button, Empty, Modal, message as toast } from "antd";
 import { invoke } from "@tauri-apps/api/core";
-import { report, type State, type Line } from "./reports";
+import { archivedAssets, report, type State, type Line } from "./reports";
 import { today, money, debts } from "./model";
 
 import { VoucherDetails } from "./ReportPage";
@@ -67,6 +67,7 @@ export default function BookManagement({
   }
   const plans = data.entries.filter((e) => e.mode === "预付分摊");
 
+  const archived = archivedAssets(data);
   const rows = data.opening.rows
     .map((a, i) => ({ ...a, balance: BigInt(data.balances[i]) }))
     .filter((a) =>
@@ -162,6 +163,7 @@ export default function BookManagement({
                                 <Icon size={17} />
                               </div>
                               {a.name}
+                              {archived.has(a.name) && <small>已归档</small>}
                             </div>
                           </td>
                           <td>

@@ -3,12 +3,13 @@ use rusqlite::{params, Connection, TransactionBehavior};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, VecDeque};
 use std::path::Path;
+mod physical;
 #[cfg(test)]
 mod tests;
 
 pub fn init(db: &mut Connection, dir: &Path) -> Result<()> {
     let version: i64 = db.query_row("PRAGMA user_version", [], |r| r.get(0))?;
-    if version > 12 {
+    if version > 13 {
         return Err("请用新版云雀打开账本".into());
     }
     db.execute_batch("PRAGMA foreign_keys=ON")?;
@@ -180,6 +181,21 @@ pub fn init(db: &mut Connection, dir: &Path) -> Result<()> {
         tx.execute_batch(include_str!("../migrations/012.sql"))?;
         tx.commit()?;
     }
+    if version < 13 {
+        if version == 12 {
+            db.backup(
+                "main",
+                dir.join(format!(
+                    "ledger-v12-{}.db",
+                    chrono::Local::now().timestamp_micros()
+                )),
+                None,
+            )?;
+        }
+        let tx = db.transaction()?;
+        tx.execute_batch(include_str!("../migrations/013.sql"))?;
+        tx.commit()?;
+    }
     Ok(())
 }
 
@@ -191,7 +207,13 @@ pub struct NewInvestment {
 
 impl NewInvestment {
     // 仅登记零余额账户，不重建期初凭证或清除已有对账记录。
-    fn register(&self, tx: &rusqlite::Transaction, book: &Book, name: &str) -> Result<()> {
+    fn register(
+        &self,
+        tx: &rusqlite::Transaction,
+        book: &Book,
+        name: &str,
+        kind: &str,
+    ) -> Result<()> {
         if book.rows.len() >= 200 {
             return Err("账户数量已达上限（200 个）".into());
         }
@@ -202,26 +224,26 @@ impl NewInvestment {
             return Err("请检查资产分类".into());
         }
         tx.execute(
-            "INSERT OR IGNORE INTO accounts(name,kind) VALUES (?,'投资')",
-            [name],
+            "INSERT OR IGNORE INTO accounts(name,kind) VALUES (?,?)",
+            [name, kind],
         )?;
         let account: i64 = tx.query_row(
-            "SELECT id FROM accounts WHERE name=? AND kind='投资'",
-            [name],
+            "SELECT id FROM accounts WHERE name=? AND kind=?",
+            [name, kind],
             |r| r.get(0),
         )?;
         tx.execute(
             "INSERT INTO opening_accounts(voucher_id,account_id) VALUES (?,?)",
             params![book.revision, account],
         )?;
-        tx.execute("INSERT INTO asset_profiles(account_id,category,liquid,earning,upkeep,depreciating,personal,portfolio) VALUES (?,?,0,0,0,0,0,1)",params![account,self.category.trim()])?;
+        tx.execute("INSERT INTO asset_profiles(account_id,category,liquid,earning,upkeep,depreciating,personal,portfolio) VALUES (?,?,0,0,0,0,0,?)",params![account,self.category.trim(),kind=="投资"])?;
         if let Some(unit) = &self.unit {
             crate::position::Position {
                 unit: unit.clone(),
                 quantity: "0".into(),
                 cost: Some("0".into()),
             }
-            .save(tx, book.revision, account, "投资", 0)?;
+            .save(tx, book.revision, account, kind, 0)?;
         }
         Ok(())
     }
@@ -245,6 +267,7 @@ pub struct Input {
     pub occurrence: String,
     pub quantity: Option<String>,
     pub fee: Option<String>,
+    pub loan: Option<String>,
     #[serde(default)]
     pub clock: String,
     pub refund_of: Option<i64>,
@@ -301,13 +324,13 @@ pub fn snapshot(db: &Connection) -> Result<State> {
         amounts.push(0);
     }
     let mut stmt=db.prepare("SELECT t.id,t.entry_date,t.mode,t.note,t.cents,d.name,d.kind,c.name,c.kind,t.interest,t.parent,t.category,
-        (SELECT value FROM valuations WHERE voucher_id=t.id), coalesce(m.clock,''),m.refund_of,coalesce(m.sort_id,t.id),datetime(v.created_at,'localtime'),(SELECT fee FROM movements WHERE voucher_id=t.id AND mode='投资卖出')
-        FROM all_events t JOIN accounts d ON d.id=t.debit JOIN accounts c ON c.id=t.credit
+        (SELECT value FROM valuations WHERE voucher_id=t.id), coalesce(m.clock,''),m.refund_of,coalesce(m.sort_id,t.id),datetime(v.created_at,'localtime'),coalesce((SELECT fee FROM movements WHERE voucher_id=t.id AND mode='投资卖出'),(SELECT fee FROM physical_events WHERE voucher_id=t.id)),(SELECT a.name FROM physical_events p JOIN accounts a ON a.id=p.loan WHERE p.voucher_id=t.id)
+        FROM ledger_events t JOIN accounts d ON d.id=t.debit JOIN accounts c ON c.id=t.credit
         JOIN vouchers v ON v.id=t.id LEFT JOIN event_details m ON m.voucher_id=t.id
         ORDER BY t.entry_date,coalesce(m.clock,''),coalesce(m.sort_id,t.id),t.id")?;
     let mut lines=db.prepare("SELECT a.name,a.kind,p.cents FROM postings p JOIN accounts a ON p.account_id=a.id WHERE p.voucher_id=? ORDER BY p.cents DESC")?;
     let mut quantities =
-        db.prepare("SELECT quantity,unit FROM trade_quantities WHERE voucher_id=?1 UNION ALL SELECT quantity,unit FROM movements WHERE voucher_id=?1 AND quantity IS NOT NULL")?;
+        db.prepare("SELECT quantity,unit FROM trade_quantities WHERE voucher_id=?1 UNION ALL SELECT quantity,unit FROM movements WHERE voucher_id=?1 AND quantity IS NOT NULL UNION ALL SELECT quantity,unit FROM physical_events WHERE voucher_id=?1 AND quantity IS NOT NULL")?;
     let mut rows = stmt.query([])?;
     let mut entries = Vec::new();
     let today = chrono::Local::now().date_naive().to_string();
@@ -327,10 +350,11 @@ pub fn snapshot(db: &Connection) -> Result<State> {
             (r.get(5)?, r.get(6)?, r.get(7)?, r.get(8)?);
         let interest: i64 = r.get(9)?;
         use rusqlite::OptionalExtension;
-        let trade = if matches!(
-            mode.as_str(),
-            "投资买入" | "投资赎回" | "非现金赠与" | "投资卖出"
-        ) {
+        let trade = if physical::is_event(&mode)
+            || matches!(
+                mode.as_str(),
+                "投资买入" | "投资赎回" | "非现金赠与" | "投资卖出"
+            ) {
             quantities
                 .query_row([r.get::<_, i64>(0)?], |t| {
                     Ok((t.get::<_, i64>(0)?.to_string(), t.get::<_, String>(1)?))
@@ -408,6 +432,14 @@ pub fn snapshot(db: &Connection) -> Result<State> {
                 if date > today {
                     continue;
                 }
+                if kind == "实物资产" && physical::is_event(&mode) {
+                    if trade.is_some() != holdings[i].is_some() {
+                        return Err("请保留原有实物资产的数量设置".into());
+                    }
+                    if mode != "资产购置" && trade.is_none() && amounts[i] != -delta {
+                        return Err("账面余额已变动，请先撤销后续资产处置".into());
+                    }
+                }
                 if let Some(Some(position)) = holdings.get_mut(i) {
                     let before = position
                         .cost
@@ -475,6 +507,7 @@ pub fn snapshot(db: &Connection) -> Result<State> {
                 occurrence: String::new(),
                 quantity: trade.map(|t| t.0),
                 fee: r.get::<_, Option<i64>>(17)?.map(|v| v.to_string()),
+                loan: r.get(18)?,
             },
             allocation,
             parent: r.get(10)?,
@@ -555,10 +588,12 @@ pub fn change(
     }
     if let Some(x) = &input {
         if let Some(new) = &x.new_investment {
-            if x.mode != "投资买入" {
-                return Err("仅投资买入可以新增投资账户".into());
-            }
-            new.register(&tx, &current.opening, &x.target)?;
+            let kind = match x.mode.as_str() {
+                "投资买入" => "投资",
+                "资产购置" => "实物资产",
+                _ => return Err("仅买入或购置时可以新增资产账户".into()),
+            };
+            new.register(&tx, &current.opening, &x.target, kind)?;
             current = snapshot(&tx)?;
         }
     }
@@ -571,7 +606,9 @@ pub fn change(
     let (id, log, action) = match input {
         Some(x) => {
             let refreshed;
-            let current = if replacing && matches!(x.mode.as_str(), "资产估值" | "投资卖出")
+            let current = if replacing
+                && (physical::is_event(&x.mode)
+                    || matches!(x.mode.as_str(), "资产估值" | "投资卖出"))
             {
                 refreshed = snapshot(&tx)?;
                 &refreshed
@@ -701,6 +738,9 @@ fn record(tx: &Connection, current: &State, x: &Input) -> Result<i64> {
             &e.input.target,
             &[(a, n), (b, -n)],
         );
+    }
+    if physical::is_event(&x.mode) {
+        return physical::record(tx, current, x, n);
     }
     if x.mode == "资产估值" {
         if !(0..=99_999_999_999_999).contains(&n) {

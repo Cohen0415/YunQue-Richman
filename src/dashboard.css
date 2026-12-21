@@ -480,3 +480,43 @@
 #entry:has(.new-investment) {
   gap: 12px;
 }
+
+.asset-links {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 7px;
+  margin-top: -7px;
+}
+.asset-links .ant-btn {
+  background: var(--tint);
+  color: var(--deep);
+  border-color: var(--highlight);
+}
+#entry.physical-form {
+  gap: 12px;
+}
+#entry.physical-form label {
+  grid-template-columns: 84px minmax(0, 1fr);
+}
+#entry.physical-form input {
+  min-width: 0;
+}
+.disposal-preview {
+  background: var(--tint);
+  padding: 14px 16px;
+  border-radius: 12px;
+  display: grid;
+  gap: 9px;
+}
+.disposal-preview > div {
+  display: flex;
+  justify-content: space-between;
+}
+.disposal-preview p {
+  color: var(--muted);
+}
+.disposal-preview > div:last-of-type {
+  padding-top: 9px;
+  border-top: 1px solid var(--highlight);
+  font-weight: 600;
+}

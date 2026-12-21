@@ -1,6 +1,30 @@
 import { splitTerm } from "./terms.ts";
 import type { Book } from "./model";
+export const physicalModes = ["资产购置", "资产出售", "资产报废", "资产赠出"];
+export const disposalModes = physicalModes.slice(1);
+export function isArchived(balance: bigint, items: Item[]) {
+  return (
+    balance === 0n && !!items.length && disposalModes.includes(items[0].mode)
+  );
+}
+export function archivedAssets(data: State) {
+  const names = new Set<string>();
+  data.opening.rows.forEach((a, i) => {
+    if (
+      a.kind === "实物资产" &&
+      BigInt(data.balances[i]) === 0n &&
+      disposalModes.includes(
+        data.entries.find((e) =>
+          e.lines.some(([n, k]) => n === a.name && k === a.kind),
+        )?.mode ?? "",
+      )
+    )
+      names.add(a.name);
+  });
+  return names;
+}
 export type Item = {
+  loan?: string | null;
   realized?: string | null;
   holding_cost?: string | null;
   fee?: string | null;
@@ -117,13 +141,17 @@ export function report(
         if (inside) {
           adjustment -= n;
           const reason =
-            e.mode === "非现金赠与"
-              ? "非现金赠与"
-              : e.mode === "投资卖出"
-                ? "卖出净额与账面差额"
-                : e.lines.some(([, k]) => k === "实物资产")
-                  ? "实物资产估值变动"
-                  : "投资估值变动";
+            e.mode === "资产出售"
+              ? "资产处置损益"
+              : disposalModes.includes(e.mode)
+                ? e.mode
+                : e.mode === "非现金赠与"
+                  ? "非现金赠与"
+                  : e.mode === "投资卖出"
+                    ? "卖出净额与账面差额"
+                    : e.lines.some(([, k]) => k === "实物资产")
+                      ? "实物资产估值变动"
+                      : "投资估值变动";
           add(changes, reason, -n, e);
         }
         continue;
@@ -165,7 +193,9 @@ export function report(
         receivable -= n;
       if (kind === "信用卡") card -= n;
       if (
-        !["资产估值", "非现金赠与", "投资卖出"].includes(e.mode) &&
+        !["资产估值", "非现金赠与", "投资卖出", ...disposalModes].includes(
+          e.mode,
+        ) &&
         e.category !== "非现金" &&
         (["投资", "实物资产", "房贷", "车贷", "其他借款"].includes(kind) ||
           (kind === "应收款" && ["借出款项", "收回借款"].includes(e.mode)))
@@ -175,6 +205,17 @@ export function report(
     if (check) issues.push("凭证 #" + e.id + " 借贷不平：" + check + " 分");
     if (!inside) {
       startCash += movement;
+      continue;
+    }
+    if (e.mode === "资产出售") {
+      const proceeds = BigInt(e.cents) - BigInt(e.fee ?? 0);
+      const principal = e.lines.reduce(
+        (v, [, k, n]) => (k === "车贷" ? v + BigInt(n) : v),
+        0n,
+      );
+      add(flows[1], "资产出售净收款", proceeds, e);
+      if (principal) add(flows[2], "偿还贷款本金", -principal, e);
+      capital += proceeds - principal;
       continue;
     }
     if (!movement) continue;
@@ -192,9 +233,14 @@ export function report(
     if (m === "投资卖出") capital += movement;
     const group = ["偿还贷款", "信用卡还款", "取得借款"].includes(m)
       ? 2
-      : ["投资买入", "投资卖出", "投资赎回", "借出款项", "收回借款"].includes(
-            m,
-          ) || ["投资收益", "利息", "分红", "租金"].includes(label)
+      : [
+            "资产购置",
+            "投资买入",
+            "投资卖出",
+            "投资赎回",
+            "借出款项",
+            "收回借款",
+          ].includes(m) || ["投资收益", "利息", "分红", "租金"].includes(label)
         ? 1
         : 0;
     if (m === "偿还贷款") {
@@ -407,9 +453,14 @@ export function report(
             "应收款",
           ]).filter(
             (e) =>
-              !["资产估值", "非现金赠与", "跨期收入", "确认收入"].includes(
-                e.mode,
-              ),
+              ![
+                "资产估值",
+                "非现金赠与",
+                "资产报废",
+                "资产赠出",
+                "跨期收入",
+                "确认收入",
+              ].includes(e.mode),
           ),
         ),
         delta,

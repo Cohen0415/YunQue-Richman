@@ -51,6 +51,7 @@ fn add(
         rev,
         Some(Input {
             fee: None,
+            loan: None,
             new_investment: None,
             clock: String::new(),
             refund_of: None,
@@ -147,6 +148,7 @@ fn joint_scenario_and_close() -> Result<()> {
             rev,
             Some(Input {
                 fee: None,
+                loan: None,
                 new_investment: None,
                 clock: String::new(),
                 refund_of: None,
@@ -194,6 +196,7 @@ fn backup_restore_and_rounding() -> Result<()> {
         rev,
         Some(Input {
             fee: None,
+            loan: None,
             new_investment: None,
             clock: String::new(),
             refund_of: None,
@@ -540,7 +543,7 @@ fn upgrade_v8_keeps_unknown_time_and_restores_backup() -> Result<()> {
     let mut db = setup()?;
     let old = add(&mut db, "支出", "银行", "餐饮", "235", "2025-01-01")?;
     db.execute_batch(
-        "DROP VIEW all_events; DROP TABLE movements; DROP TABLE finance_plan; ALTER TABLE asset_profiles DROP COLUMN portfolio; DROP TABLE event_details; DROP TABLE reconciliations; PRAGMA user_version=8;",
+        "DROP VIEW ledger_events; DROP TABLE physical_events; DROP VIEW all_events; DROP TABLE movements; DROP TABLE finance_plan; ALTER TABLE asset_profiles DROP COLUMN portfolio; DROP TABLE event_details; DROP TABLE reconciliations; PRAGMA user_version=8;",
     )?;
     let dir = tempfile::tempdir()?;
     init(&mut db, dir.path())?;
@@ -568,6 +571,7 @@ fn first_buy_registers_account_atomically() -> Result<()> {
     let s = crate::manage::close(&mut db, "2024-01", initial.revision)?;
     let buy = |date: &str, qty: &str| Input {
         fee: None,
+        loan: None,
         new_investment: Some(NewInvestment {
             category: "贵金属".into(),
             unit: Some("克".into()),
@@ -664,5 +668,77 @@ fn loans_gift_and_sale() -> Result<()> {
     }
     let undo = change(&mut db, end.revision, None, Some(end.revision))?;
     assert_eq!(undo.balances, state.balances);
+    Ok(())
+}
+
+#[test]
+fn physical_disposal_and_reversal() -> Result<()> {
+    let mut db = setup()?;
+    let mut book = snapshot(&db)?.opening;
+    for (kind, name, cents) in [("实物资产", "汽车", "900000"), ("车贷", "贷款", "300000")]
+    {
+        book.rows.push(Account {
+            kind: kind.into(),
+            name: name.into(),
+            cents: cents.into(),
+            profile: None,
+            position: None,
+        });
+    }
+    ledger::save(&mut db, book)?;
+    let day = "2024-02-01";
+    let initial = snapshot(&db)?;
+    let sale = |fee: &str, loan: Option<&str>| -> Input {
+        serde_json::from_value(serde_json::json!({"mode":"资产出售","date":day,"target":"汽车","account":"银行","cents":"800000","fee":fee,"loan":loan,"note":""})).unwrap()
+    };
+    let first = change(&mut db, initial.revision, Some(sale("0", None)), None)?;
+    assert_eq!(first.balances[0], "810000");
+    assert_eq!(first.balances[3], "0");
+    assert_eq!(
+        first.entries[0]
+            .lines
+            .iter()
+            .find(|(_, k, _)| k == "净资产")
+            .unwrap()
+            .2,
+        "100000"
+    );
+    assert!(change(&mut db, first.revision, Some(sale("0", None)), None).is_err());
+    let back = change(&mut db, first.revision, None, Some(first.revision))?;
+    assert_eq!(back.balances, initial.balances);
+    let updated = add(&mut db, "资产估值", "汽车", "估值变动", "850000", day)?;
+    assert!(change(&mut db, updated.revision, Some(sale("800000", None)), None).is_err());
+    let sold = change(
+        &mut db,
+        updated.revision,
+        Some(sale("10000", Some("贷款"))),
+        None,
+    )?;
+    assert_eq!(&sold.balances[0..5], ["500000", "0", "1000", "0", "0"]);
+    assert_eq!(sold.entries[0].input.loan.as_deref(), Some("贷款"));
+    if let Ok(path) = std::env::var("YUNQUE_TEST_FIXTURE") {
+        std::fs::write(format!("{path}.car"), serde_json::to_vec(&sold)?)?;
+    }
+    let edited = change(
+        &mut db,
+        sold.revision,
+        Some(sale("0", Some("贷款"))),
+        Some(sold.revision),
+    )?;
+    assert_eq!(edited.balances[0], "510000");
+    let restored = change(&mut db, edited.revision, None, Some(edited.revision))?;
+    assert_eq!(restored.balances, updated.balances);
+    let buy: Input = serde_json::from_value(
+        serde_json::json!({"mode":"资产购置","date":day,"target":"电脑","account":"银行","cents":"10000","quantity":"2000000","note":"","new_investment":{"category":"电子设备","unit":"件"}}),
+    )?;
+    let mut s = change(&mut db, restored.revision, Some(buy), None)?;
+    for mode in ["资产赠出", "资产报废"] {
+        let item: Input = serde_json::from_value(
+            serde_json::json!({"mode":mode,"date":day,"target":"电脑","account":"","cents":"5000","quantity":"1000000","note":""}),
+        )?;
+        s = change(&mut db, s.revision, Some(item), None)?;
+    }
+    assert_eq!(s.balances[5], "0");
+    assert_eq!(s.holdings[5].as_ref().unwrap().quantity, "0");
     Ok(())
 }

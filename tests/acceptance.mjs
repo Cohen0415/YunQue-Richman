@@ -181,3 +181,17 @@ assert.equal(beforeSale.metrics.find(([k])=>k==="期末持仓浮盈亏")[1],"0.0
 console.log("通过：期限拆分、借贷与受赠、卖出结转、净资产变动、跨年提醒及复盘指标");
 
 assert.ok(pending({...data,plan:{reviews:{"稍后月度2025-01":"2025-02-05"}}},"2025-02-06").some(t=>t.key==="月度2025-01"));
+
+import {archivedAssets} from "../src/reports.ts";
+const carData=JSON.parse(readFileSync(file+".car","utf8"));
+rmSync(file+".car");
+const car=report(carData,"2024-02",false,"2024-02-29");
+assert.deepEqual(car.issues,[]);
+assert.equal(car.net,0n);
+assert.equal(car.delta,490000n);
+assert.equal(car.groups[1].value,790000n);
+assert.equal(car.groups[2].value,-300000n);
+assert.equal(car.changes.get("资产处置损益").value,-60000n);
+assert.equal(car.endNet-car.startNet,-110000n);
+assert.ok(archivedAssets(carData).has("汽车"));
+assert.equal(report(carData,"2024-01",false,"2024-02-29").balances.get("汽车").value,900000n);
