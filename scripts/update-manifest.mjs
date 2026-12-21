@@ -9,6 +9,8 @@ const mac = process.argv[3] === "macos";
 const installer = mac
   ? "YunQue-Richman-macos-universal.app.tar.gz"
   : "YunQue-Richman-windows-x64-setup.exe";
+// 已安装的客户端校验固定 URL；发布时从已验签的版本包复制兼容附件。
+const packageFile = mac ? installer : installer.replace("Richman-", `Richman-v${version}-`);
 const signature = readFileSync(process.argv[2], "utf8").trim();
 
 // Check the actual release bytes against the public key embedded in the app.
@@ -24,7 +26,7 @@ const publicKey = createPublicKey({
   format: "der",
   type: "spki",
 });
-const data = readFileSync(path("release/" + installer));
+const data = readFileSync(path("release/" + packageFile));
 const hash = createHash("blake2b512").update(data).digest();
 const sig = packet.subarray(10);
 assert.equal(packet.toString("ascii", 0, 2), "ED");

@@ -4,16 +4,15 @@
 
 ## 首页下载按钮
 
-首页使用 GitHub 的 `releases/latest/download/` 直链。版本号由 Release 标签区分，附件名保持固定，升级时无需修改 README：
+Windows 和 Mac 的手动下载文件名包含发布标签。例如：
 
-- `YunQue-Richman-windows-x64-setup.exe`
-- `YunQue-Richman-windows-x64-portable.zip`
-- `YunQue-Richman-macos-universal.dmg`（手动安装）
-- `YunQue-Richman-macos-universal.app.tar.gz`（应用内更新）
-- `SHA256SUMS.txt`
-- `latest.json`（包含安装包签名和指向本次标签的下载地址）
+- `YunQue-Richman-v0.14.4-windows-x64-setup.exe`
+- `YunQue-Richman-v0.14.4-windows-x64-portable.zip`
+- `YunQue-Richman-v0.14.4-macos-universal.dmg`
 
-发布成功后，新版本自动标为 Latest，首页下载链接和 OTA 更新清单同步指向新版。首次发布后可在未登录浏览器里点击首页下载按钮，检查文件名与 SHA-256。
+发布成功后，Actions 检查 Latest 的三个附件，再向 main 提交 README 下载链接更新。发布前首页仍指向上次成功的版本。发布后执行 `git pull --ff-only origin main` 同步链接。若分支保护禁止直接提交，请将三个按钮改为该 Release 中带版本号的附件直链，无需重新发布。
+
+保留无版本号的兼容附件，供旧版 README 和 Windows 自动更新使用。Mac 自动更新仍使用 `YunQue-Richman-macos-universal.app.tar.gz`。不要移除这些固定地址：旧客户端会校验更新包 URL。校验文件 `SHA256SUMS.txt` 覆盖版本包和兼容附件，更新清单仍为 `latest.json`。
 
 ## 首次配置更新签名
 
@@ -39,7 +38,7 @@ git push origin $tag
 
 标签必须是新版本且与应用版本一致。请勿移动已发布的标签。构建任务只有读取权限；发布任务使用 GitHub 提供的令牌，需要 Actions 有 Contents 写入权限。
 
-两个系统分别完成测试、打包和签名验证后，发布任务校验 SHA-256，从 latest.json 提取本次更新说明，合并 Windows x64 和 Mac 双架构更新清单，上传六个附件并公开发布。无需手动点击 Publish release。若标签指向旧版工作流，已生成的草稿仍需手动发布。
+两个系统分别完成测试、打包和签名验证后，发布任务校验 SHA-256，从 latest.json 提取本次更新说明，合并 Windows x64 和 Mac 双架构更新清单，上传版本包、兼容附件和清单并公开发布。无需手动点击 Publish release。若标签指向旧版工作流，已生成的草稿仍需手动发布。
 
 ## 本地构建 Mac 通用版
 

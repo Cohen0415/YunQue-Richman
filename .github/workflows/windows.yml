@@ -47,8 +47,8 @@ jobs:
         with:
           name: windows-x64
           path: |
-            release/YunQue-Richman-windows-x64-setup.exe
-            release/YunQue-Richman-windows-x64-portable.zip
+            release/YunQue-Richman-${{ github.ref_name }}-windows-x64-setup.exe
+            release/YunQue-Richman-${{ github.ref_name }}-windows-x64-portable.zip
             release/SHA256SUMS.txt
             release/latest.json
           if-no-files-found: error
@@ -90,7 +90,7 @@ jobs:
           test "$version" = "$(node -p "require('./package.json').version")"
           hdiutil verify "$bundle"/dmg/*.dmg
           mkdir -p release
-          cp "$bundle"/dmg/*.dmg release/YunQue-Richman-macos-universal.dmg
+          cp "$bundle"/dmg/*.dmg "release/YunQue-Richman-v${version}-macos-universal.dmg"
           if [[ "$RELEASE_BUILD" == true ]]; then
             cp "$app.tar.gz" release/YunQue-Richman-macos-universal.app.tar.gz
             node scripts/update-manifest.mjs "$app.tar.gz.sig" macos
@@ -134,13 +134,51 @@ jobs:
             | select(.platforms | keys == ["darwin-aarch64", "darwin-x86_64", "windows-x86_64"])
           ' latest.json macos.json > combined.json
           mv combined.json latest.json
-          dmg=YunQue-Richman-macos-universal.dmg
-          installer=YunQue-Richman-windows-x64-setup.exe
-          portable=YunQue-Richman-windows-x64-portable.zip
+          prefix="YunQue-Richman-$GITHUB_REF_NAME"
+          dmg="$prefix-macos-universal.dmg"
+          installer="$prefix-windows-x64-setup.exe"
+          portable="$prefix-windows-x64-portable.zip"
+          # 旧版 OTA 客户端严格校验固定地址；同时保留历史 README 的直链。
+          aliases=()
+          for asset in "$installer" "$portable" "$dmg"; do
+            alias="YunQue-Richman-${asset#"$prefix-"}"
+            cp "$asset" "$alias"
+            aliases+=("$alias")
+          done
+          sha256sum "${aliases[@]}" >> SHA256SUMS.txt
           base="https://github.com/$GH_REPO/releases/download/$GITHUB_REF_NAME"
           echo "[下载安装包（Windows 64 位）]($base/$installer) · [Windows 免安装版]($base/$portable) · [下载 Mac 通用版]($base/$dmg)" > notes.md
           printf '\n## 本次更新\n\n' >> notes.md
           jq -er '.notes | select(type == "string" and length > 0)' latest.json >> notes.md
           gh release create "$GITHUB_REF_NAME" --verify-tag --latest \
             --title "云雀记账 $GITHUB_REF_NAME" --notes-file notes.md \
-            "$installer" "$portable" "$dmg" YunQue-Richman-macos-universal.app.tar.gz SHA256SUMS.txt latest.json
+            "$installer" "$portable" "$dmg" YunQue-Richman-macos-universal.app.tar.gz SHA256SUMS.txt latest.json \
+            "${aliases[0]}#Windows OTA" "${aliases[1]}#Windows ZIP (legacy link)" "${aliases[2]}#macOS DMG (legacy link)"
+      - name: Point README downloads at published packages
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const repo = context.repo;
+            const tag = process.env.GITHUB_REF_NAME;
+            const { data: release } = await github.rest.repos.getLatestRelease(repo);
+            if (release.tag_name !== tag) return;
+            const path = "README.md";
+            const { data: file } = await github.rest.repos.getContent({ ...repo, path, ref: "main" });
+            const original = Buffer.from(file.content, "base64").toString("utf8");
+            let text = original;
+            const link = /https:\/\/github\.com\/[^/"\s]+\/YunQue-Richman\/releases\/(?:latest\/download|download\/v[\d.]+)\/YunQue-Richman-(?:v[\d.]+-)?[^/"\s]+/g;
+            for (const suffix of ["windows-x64-setup.exe", "windows-x64-portable.zip", "macos-universal.dmg"]) {
+              const name = "YunQue-Richman-" + tag + "-" + suffix;
+              const asset = release.assets.find(a => a.name === name && a.state === "uploaded");
+              if (!asset) throw Error("Missing asset " + name);
+              const matches = (text.match(link) || []).filter(url => url.endsWith("-" + suffix));
+              if (matches.length !== 1) throw Error("Check README link: " + suffix);
+              text = text.replace(matches[0], asset.browser_download_url);
+            }
+            if (text !== original) {
+              await github.rest.repos.createOrUpdateFileContents({
+                ...repo, path, branch: "main", sha: file.sha,
+                message: "更新首页下载链接至 " + tag,
+                content: Buffer.from(text).toString("base64")
+              });
+            }

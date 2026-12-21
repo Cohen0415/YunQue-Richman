@@ -1,6 +1,6 @@
 {
   "productName": "云雀记账",
-  "version": "0.14.3",
+  "version": "0.14.4",
   "identifier": "cn.yunque.richman",
   "build": {
     "beforeDevCommand": "npm run dev",
