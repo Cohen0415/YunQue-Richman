@@ -220,7 +220,7 @@
 .line {
   display: grid;
   grid-template-columns:
-    70px 1.1fr 1fr 1.4fr minmax(76px, 0.9fr) minmax(90px, 1fr)
+    66px 1fr 1.2fr 1.35fr minmax(103px, 0.9fr) minmax(100px, 1.15fr)
     62px;
   gap: 10px;
   padding: clamp(13px, 1.1vw, 22px) var(--gutter);
@@ -306,7 +306,7 @@
 
 @media (max-width: 1200px) {
   .line {
-    grid-template-columns: 61px 1.2fr 1fr 1fr 84px 87px 62px;
+    grid-template-columns: 56px 1.15fr 1fr 1fr 99px 90px 60px;
     gap: 6px;
     font-size: 13px;
   }
@@ -414,8 +414,43 @@
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
-.after-balance p {
+.account-route,
+.account-route > span:last-child,
+.after-balance > div {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.account-route,
+.after-balance > div {
+  flex-wrap: wrap;
+  row-gap: 3px;
+}
+.account-route,
+.after-balance {
+  container-type: inline-size;
+}
+@container (max-width: 122px) {
+  .account-route > span:first-child,
+  .line .after-balance p {
+    width: 100%;
+  }
+}
+.account-route svg {
+  flex: none;
+  color: var(--primary);
+}
+.after-balance > div {
+  justify-content: flex-end;
+  column-gap: 9px;
+  row-gap: 0;
+}
+.line .after-balance p {
   margin: 0;
+}
+.entry-amount p {
+  color: var(--muted);
+  font-weight: normal;
 }
 .after-balance div + div {
   margin-top: 5px;

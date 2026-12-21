@@ -1,6 +1,6 @@
 [package]
 name = "yunque"
-version = "0.14.1"
+version = "0.14.2"
 edition = "2021"
 license = "MIT"
 repository = "https://github.com/Cohen0415/YunQue-Richman"

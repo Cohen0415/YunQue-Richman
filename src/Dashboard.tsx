@@ -48,6 +48,7 @@ import {
   ArrowUpRight,
   ArrowDownLeft,
   ArrowLeftRight,
+  ArrowRight,
   CreditCard,
   Pencil,
   Ellipsis,
@@ -903,6 +904,12 @@ export default function Dashboard({
                   const refund = e.mode === "退款";
                   const delta = selected ? movement?.[0].delta : undefined;
                   const checked = selected && checkedIds.has(e.id);
+                  const isTransfer = e.mode === "转账";
+                  const isSale = e.mode === "资产出售";
+                  const transferCharge = isTransfer ? BigInt(e.fee ?? 0) : 0n;
+                  const saleResult = isSale
+                    ? -BigInt(e.lines.find(([, k]) => k === "净资产")?.[2] ?? 0)
+                    : 0n;
 
                   const i = modes.indexOf(e.mode),
                     Icon =
@@ -947,40 +954,52 @@ export default function Dashboard({
                           </div>
                           <strong>{i >= 0 && i < 2 ? e.target : e.mode}</strong>
                         </div>
-                        <div>
-                          {e.account}
-                          {refund && " · " + e.target + " #" + e.refund_of}
-                          {refunded.has(e.id) && (
-                            <p>已退 {money(refunded.get(e.id)!)}</p>
-                          )}
+                        {isTransfer || isSale ? (
+                          <div className="account-route">
+                            <span>{isSale ? e.target : e.account}</span>
+                            <span>
+                              <ArrowRight
+                                size={14}
+                                aria-label={isSale ? "出售收款至" : "转入"}
+                              />
+                              {isSale ? e.account : e.target}
+                            </span>
+                          </div>
+                        ) : (
+                          <div>
+                            {e.account}
+                            {refund && " · " + e.target + " #" + e.refund_of}
+                            {refunded.has(e.id) && (
+                              <p>已退 {money(refunded.get(e.id)!)}</p>
+                            )}
 
-                          {physicalModes.includes(e.mode) &&
-                          e.account !== e.target
-                            ? " · " + e.target
-                            : i >= 2
-                              ? " · " +
-                                (e.mode === "预付分摊" || e.mode === "跨期收入"
-                                  ? e.category
-                                  : e.target)
-                              : ""}
-                          {e.mode === "转账" &&
-                            e.fee &&
-                            " · 到账 " +
-                              money(BigInt(e.cents) - BigInt(e.fee)) +
-                              " · 手续费 " +
-                              money(BigInt(e.fee))}
-                          {e.mode === "偿还贷款" &&
-                            " · 利息 " + money(BigInt(e.interest))}
-                          {e.mode === "跨期收入" &&
-                            " · 归属 " +
-                              entries.find((x) => x.parent === e.id)?.date}
-                          {e.mode === "预付分摊" &&
-                            " · " +
-                              entries.filter((x) => x.parent === e.id).length +
-                              " 期"}
-                        </div>
+                            {physicalModes.includes(e.mode) &&
+                            e.account !== e.target
+                              ? " · " + e.target
+                              : i >= 2
+                                ? " · " +
+                                  (e.mode === "预付分摊" ||
+                                  e.mode === "跨期收入"
+                                    ? e.category
+                                    : e.target)
+                                : ""}
+                            {e.mode === "偿还贷款" &&
+                              " · 利息 " + money(BigInt(e.interest))}
+                            {e.mode === "跨期收入" &&
+                              " · 归属 " +
+                                entries.find((x) => x.parent === e.id)?.date}
+                            {e.mode === "预付分摊" &&
+                              " · " +
+                                entries.filter((x) => x.parent === e.id)
+                                  .length +
+                                " 期"}
+                          </div>
+                        )}
                         <div className="detail">
-                          {e.note || "—"}
+                          {e.note || (transferCharge > 0n ? null : "—")}
+                          {transferCharge > 0n && (
+                            <p>手续费 {money(transferCharge)}</p>
+                          )}
                           {e.quantity && (
                             <p>
                               {decimal(BigInt(e.quantity))}{" "}
@@ -997,19 +1016,19 @@ export default function Dashboard({
                               }
                             </p>
                           )}
-                          {e.mode === "资产出售" && (
+                          {isSale && (
                             <>
-                              <p>
-                                处置损益{" "}
-                                {money(
-                                  -BigInt(
-                                    e.lines.find(
-                                      ([, k]) => k === "净资产",
-                                    )?.[2] ?? 0,
-                                  ),
-                                )}{" "}
-                                元
-                              </p>
+                              {saleResult !== 0n && (
+                                <p
+                                  className={saleResult > 0n ? "green" : "red"}
+                                >
+                                  {saleResult > 0n ? "处置收益" : "处置损失"}{" "}
+                                  {money(
+                                    saleResult > 0n ? saleResult : -saleResult,
+                                  )}{" "}
+                                  元
+                                </p>
+                              )}
                               {BigInt(e.fee ?? 0) > 0n && (
                                 <p>费用 {money(BigInt(e.fee!))} 元</p>
                               )}
@@ -1056,28 +1075,38 @@ export default function Dashboard({
                             </p>
                           )}
                         </div>
-                        <strong
-                          className={
-                            delta !== undefined
-                              ? delta < 0n
-                                ? "red"
-                                : "green"
-                              : refund
-                                ? "green"
-                                : ["red", "green"][i]
-                          }
-                        >
-                          {delta !== undefined
-                            ? (delta > 0n ? "+" : "") + money(delta)
-                            : (refund
-                                ? "+"
-                                : e.mode === "资产估值"
-                                  ? e.lines[0][1] === "净资产"
-                                    ? "−"
-                                    : "+"
-                                  : (["−", "+"][i] ?? "")) +
-                              money(BigInt(e.cents))}
-                        </strong>
+                        <div className="entry-amount">
+                          <strong
+                            className={
+                              delta !== undefined
+                                ? delta < 0n
+                                  ? "red"
+                                  : "green"
+                                : refund
+                                  ? "green"
+                                  : ["red", "green"][i]
+                            }
+                          >
+                            {delta !== undefined
+                              ? (delta > 0n ? "+" : "") + money(delta)
+                              : (refund
+                                  ? "+"
+                                  : e.mode === "资产估值"
+                                    ? e.lines[0][1] === "净资产"
+                                      ? "−"
+                                      : "+"
+                                    : (["−", "+"][i] ?? "")) +
+                                money(BigInt(e.cents))}
+                          </strong>
+                          {transferCharge > 0n && (
+                            <p>
+                              {delta !== undefined && delta > 0n
+                                ? "扣款 " + money(BigInt(e.cents))
+                                : "到账 " +
+                                  money(BigInt(e.cents) - transferCharge)}
+                            </p>
+                          )}
+                        </div>
                         <div className="after-balance">
                           {movement?.map((m) => (
                             <div key={m.name}>
