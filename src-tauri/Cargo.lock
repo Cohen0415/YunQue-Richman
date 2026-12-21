@@ -5155,7 +5155,7 @@ dependencies = [
 
 [[package]]
 name = "yunque"
-version = "0.14.2"
+version = "0.14.3"
 dependencies = [
  "argon2",
  "base64 0.22.1",
