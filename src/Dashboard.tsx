@@ -109,7 +109,16 @@ const expense = [
   "税费",
   "其他支出",
 ];
-const income = ["工资", "奖金", "投资收益", "租金", "利息", "分红", "其他收入"];
+const income = [
+  "工资",
+  "奖金",
+  "经营收入",
+  "投资收益",
+  "租金",
+  "利息",
+  "分红",
+  "其他收入",
+];
 import { automatic, report, type State } from "./reports";
 import BookManagement from "./BookManagement";
 import Reports from "./ReportPage";

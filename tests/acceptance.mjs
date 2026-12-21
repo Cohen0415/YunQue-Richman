@@ -155,3 +155,16 @@ assert.deepEqual(saleReport.issues,[]);
 assert.equal(saleReport.delta,389900n);
 assert.equal(saleReport.net,0n);
 assert.equal(saleReport.tables[0].at(-1).value,914900n);
+
+assert.equal(saleReport.changes.get("卖出净额与账面差额").value,-100n);
+assert.equal(saleReport.changes.get("非现金赠与").value,6000n);
+assert.equal(saleReport.tables[4].at(-1).value,saleReport.endNet);
+assert.equal(saleReport.tables[4].slice(0,-2).reduce((n,r)=>n+r.value,0n),saleReport.endNet);
+assert.equal(saleReport.groups[2].value,50000n);
+assert.equal(saleReport.groups[1].value,339900n);
+
+import {pending,range} from "../src/recap.ts";
+assert.deepEqual(pending(data,"2025-01-01").map(t=>t.kind),["盘点","月度","季度","半年度","年度"]);
+assert.equal(pending(data,"2025-02-26")[0].key,"盘点2025-02");
+assert.equal(pending({...data,plan:{reviews:{"盘点2025-02":"完成"}}},"2025-02-28").length,0);
+assert.equal(range("2025-05","季度").first,"2025-04");

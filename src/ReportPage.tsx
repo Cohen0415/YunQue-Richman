@@ -9,7 +9,13 @@ import { money, today } from "./model";
 import { download, type Grid } from "./export";
 import fontUrl from "./fonts/NotoSansSC-Regular.ttf?url";
 import "./reports.css";
-const names = ["资产负债表", "收支结余表", "现金流量表", "结余调节表"];
+const names = [
+  "资产负债表",
+  "收支结余表",
+  "现金流量表",
+  "结余调节表",
+  "净资产变动表",
+];
 function previous(period: string) {
   const year = Number(period.slice(0, 4)),
     month = Number(period.slice(5));
@@ -57,7 +63,7 @@ export default function Reports({
         ? paid
           ? "按实际收付"
           : "按归属月"
-        : ["期末余额", "", "按实际收付", "两种口径对照"][tab];
+        : ["期末余额", "", "按实际收付", "两种口径对照", "净资产增减来源"][tab];
     const lines = [...current.tables[tab]];
     const key = (line: Line) => String(!!line.bold) + line.name;
     const prior = new Map(old.tables[tab].map((r) => [key(r), r.value]));
@@ -106,7 +112,7 @@ export default function Reports({
         fetch(fontUrl),
       ]);
       if (!res.ok) throw Error("无法读取本地中文字体");
-      const sheets = (all ? [0, 1, 2, 3] : [tab]).map((i) => {
+      const sheets = (all ? names.map((_, i) => i) : [tab]).map((i) => {
         const t = table(i);
         return {
           title: names[i],

@@ -1,3 +1,4 @@
+import { splitTerm } from "./terms.ts";
 import type { Book } from "./model";
 export type Item = {
   realized?: string | null;
@@ -71,6 +72,7 @@ export function report(
   period: string,
   paid: boolean,
   asOf: string,
+  fromMonth?: string,
 ) {
   const accounts = [...data.opening.rows, ...automatic];
   const balances = new Map(
@@ -98,9 +100,12 @@ export function report(
   }
   const issues = [...data.issues];
   const active: Item[] = [];
+  const changes = new Map<string, Line>();
   for (const e of data.entries) {
     if (e.date > asOf || e.date.slice(0, period.length) > period) continue;
-    const inside = e.date.startsWith(period);
+    const inside = fromMonth
+      ? e.date.slice(0, 7) >= fromMonth
+      : e.date.startsWith(period);
     if (inside) active.push(e);
     let movement = 0n,
       check = 0n;
@@ -108,7 +113,18 @@ export function report(
       const n = BigInt(cents);
       check += n;
       if (kind === "净资产") {
-        if (inside) adjustment -= n;
+        if (inside) {
+          adjustment -= n;
+          const reason =
+            e.mode === "非现金赠与"
+              ? "非现金赠与"
+              : e.mode === "投资卖出"
+                ? "卖出净额与账面差额"
+                : e.lines.some(([, k]) => k === "实物资产")
+                  ? "实物资产估值变动"
+                  : "投资估值变动";
+          add(changes, reason, -n, e);
+        }
         continue;
       }
       if (kind === "收入" || kind === "支出") {
@@ -180,12 +196,19 @@ export function report(
           ) || ["投资收益", "利息", "分红", "租金"].includes(label)
         ? 1
         : 0;
-    add(
-      flows[group],
-      ["退款", "支出", "收入", "预付分摊", "跨期收入"].includes(m) ? label : m,
-      movement,
-      e,
-    );
+    if (m === "偿还贷款") {
+      add(flows[group], "偿还贷款本金", movement + BigInt(e.interest), e);
+      if (BigInt(e.interest))
+        add(flows[group], "支付贷款利息", -BigInt(e.interest), e);
+    } else
+      add(
+        flows[group],
+        ["退款", "支出", "收入", "预付分摊", "跨期收入"].includes(m)
+          ? label
+          : m,
+        movement,
+        e,
+      );
     if (m === "收入" || m === "跨期收入") add(received, label, movement, e);
     if (m === "支出" || m === "退款" || m === "预付分摊")
       add(paidOut, label, -movement, e);
@@ -247,10 +270,95 @@ export function report(
     0n,
   );
   const selected = paid ? settled : accrual;
+  const endMonth = period.length === 4 ? period + "-12" : period;
+  const cutoff = endMonth > asOf.slice(0, 7) ? asOf.slice(0, 7) : endMonth;
+  const terms = accounts.map((a) => ({
+    ...a,
+    ...splitTerm(
+      data.plan?.terms ?? [],
+      a,
+      balances.get(a.name)!.value,
+      cutoff,
+    ),
+  }));
+  function byTerm(rows: Line[], label: string) {
+    return (["current", "long", "unknown"] as const).flatMap((k, i) => {
+      const group: Line[] = [];
+      for (const r of rows) {
+        const term = terms.find((t) => t.name === r.name)!;
+        if (
+          term[k] !== 0n ||
+          (r.value === 0n &&
+            (term.scope === k || (term.scope === "split" && k === "current")))
+        )
+          group.push({
+            ...r,
+            name: r.name + " · " + ["一年内", "一年后", "待分类"][i],
+            value: term[k],
+          });
+      }
+      return [...group, total(["流动", "非流动", "待分类"][i] + label, group)];
+    });
+  }
+  const details = (map: Map<string, Line>, group: (name: string) => string) => {
+    const sets = new Map<string, Line[]>();
+    for (const line of map.values()) {
+      const key = group(line.name);
+      if (!sets.has(key)) sets.set(key, []);
+      sets.get(key)!.push(line);
+    }
+    return [...sets].flatMap(([name, rows]) => [
+      ...rows,
+      total(name + "小计", rows),
+    ]);
+  };
+  const incomeRows = paid ? received : earned,
+    expenseRows = paid ? paidOut : spent;
+  const statementRows = [
+    ...details(incomeRows, (name) =>
+      ["工资", "奖金"].includes(name)
+        ? "劳动收入"
+        : ["租金", "分红", "利息", "投资收益"].includes(name)
+          ? "资产收入"
+          : name === "经营收入"
+            ? "经营收入"
+            : "其他收入",
+    ),
+    total("收入合计", [...incomeRows.values()]),
+    ...details(expenseRows, (name) =>
+      name === "贷款利息"
+        ? "财务费用"
+        : data.plan?.essential.includes(name)
+          ? "必要支出"
+          : "其他支出",
+    ),
+    total("支出合计", [...expenseRows.values()]),
+    row("本期结余", selected.net, active, true),
+  ];
+  const bridge = [
+    row("期初净资产", startNet),
+    row("本期权责结余", accrual.net, active),
+    ...changes.values(),
+    row("净资产增减", net - startNet, active, true),
+    row("期末净资产", net, active, true),
+  ];
   const matching = (kinds: string[]) =>
     active.filter((e) => e.lines.some(([, k]) => kinds.includes(k)));
   return {
     ...selected,
+    startNet,
+    endNet: net,
+    assetTotal: A.value,
+    debtTotal: D.value,
+    terms,
+    active,
+    groups,
+    changes,
+    balances,
+    earned,
+    spent,
+    received,
+    paidOut,
     passive,
     issues,
     accrual,
@@ -259,16 +367,16 @@ export function report(
     delta: delta.value,
     tables: [
       [
-        ...assets,
+        ...byTerm(assets, "资产"),
         A,
-        ...debts,
+        ...byTerm(debts, "负债"),
         D,
         row("期初净资产", startNet),
         row("本期权责结余", accrual.net, active),
-        row("估值变动", adjustment, matching(["净资产"])),
+        row("估值、受赠及交易差额", adjustment, matching(["净资产"])),
         row("期末净资产", net, active, true),
       ],
-      selected.lines,
+      statementRows,
       [
         row("期初现金", startCash),
         ...flows.flatMap((m, i) => [...m.values(), groups[i]]),
@@ -287,12 +395,25 @@ export function report(
         row("信用卡欠款变化", card, matching(["信用卡"])),
         row("实际收付结余", settled.net, active, true),
         row(
-          "投资与还本净流量",
+          "投资与借贷本金净流量",
           capital,
-          matching(["投资", "实物资产", "房贷", "车贷", "其他借款"]),
+          matching([
+            "投资",
+            "实物资产",
+            "房贷",
+            "车贷",
+            "其他借款",
+            "应收款",
+          ]).filter(
+            (e) =>
+              !["资产估值", "非现金赠与", "跨期收入", "确认收入"].includes(
+                e.mode,
+              ),
+          ),
         ),
         delta,
       ],
+      bridge,
     ],
   };
 }
