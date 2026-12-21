@@ -15,6 +15,8 @@ import {
 } from "./positions";
 import "./holdings.css";
 
+export const positionUnits = ["克", "股", "份", "枚", "件", "盎司"];
+
 export function OpeningPosition({
   row,
   update,
@@ -73,7 +75,7 @@ export function OpeningPosition({
                 value={p.unit}
                 onChange={(value) => change({ unit: value })}
                 aria-label="计量单位"
-                options={choices(["克", "股", "份", "枚", "件", "盎司"])}
+                options={choices(positionUnits)}
               />
             </label>
             <label>

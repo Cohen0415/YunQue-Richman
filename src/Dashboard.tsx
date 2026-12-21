@@ -14,8 +14,8 @@ import {
 import type { Item } from "./reports";
 import MonthPicker, { DayPicker } from "./MonthPicker";
 import { isMac } from "./platform";
-import { AssetOverview } from "./Assets";
-import { Holdings, portfolioRows } from "./Holdings";
+import { AssetOverview, categories } from "./Assets";
+import { Holdings, portfolioRows, positionUnits } from "./Holdings";
 import { decimal, micros, market, price } from "./positions";
 import SettingsPage from "./SettingsPage";
 import { useState, useEffect } from "react";
@@ -120,11 +120,11 @@ const pages = {
 };
 export type Page = keyof typeof pages;
 export default function Dashboard({
-  onEdit,
+  onEdit: editBook,
   page,
   view,
 }: {
-  onEdit: () => void;
+  onEdit: (opening: State["opening"]) => void;
   page: Page;
   view: (page: Page) => void;
 }) {
@@ -148,6 +148,18 @@ export default function Dashboard({
   const [mode, choose] = useState("");
   const [source, select] = useState("");
   const [dest, to] = useState("");
+  const [creating, setCreating] = useState(false);
+  const [investmentName, setInvestmentName] = useState("");
+  const [investmentKind, setInvestmentKind] = useState("");
+  const [unit, setUnit] = useState("");
+  useEffect(() => {
+    if (mode !== "投资买入") {
+      setCreating(false);
+      setInvestmentName("");
+      setInvestmentKind("");
+      setUnit("");
+    }
+  }, [mode]);
   const [buyPrice, setBuyPrice] = useState("");
   const [units, setUnits] = useState("");
   const [amount, fill] = useState("");
@@ -208,6 +220,7 @@ export default function Dashboard({
   }, [mode, data, busy, manual, structure, checking]);
   if (!data) return <div className="loading">{error || "正在读取流水…"}</div>;
   const { opening, entries, balances, revision } = data;
+  const onEdit = () => editBook(opening);
   const accounts = [...opening.rows, ...automatic]
     .map((r, i) => ({
       ...r,
@@ -346,19 +359,26 @@ export default function Dashboard({
                 : a.kind === "信用卡",
         )
         .map((a) => a.name);
-  const target =
-    mode === "退款" && original
+  const addingInvestment = mode === "投资买入" && (creating || !options.length);
+  const target = addingInvestment
+    ? investmentName.trim()
+    : mode === "退款" && original
       ? original.target
       : valuation
         ? "估值变动"
         : options.includes(dest)
           ? dest
           : (options[0] ?? "");
-  const index = opening.rows.findIndex(
-    (r) => r.name === (valuation ? account : target),
-  );
-  const holding =
-    valuation || mode.startsWith("投资") ? data.holdings?.[index] : undefined;
+  const index = addingInvestment
+    ? -1
+    : opening.rows.findIndex((r) => r.name === (valuation ? account : target));
+  const holding = addingInvestment
+    ? unit
+      ? { unit, quantity: "0" }
+      : undefined
+    : valuation || mode.startsWith("投资")
+      ? data.holdings?.[index]
+      : undefined;
   const qty = BigInt(holding?.quantity ?? 0),
     current = BigInt(balances[index] ?? 0);
   const sold = mode === "投资赎回";
@@ -399,6 +419,12 @@ export default function Dashboard({
       (!occurrence || occurrence > date || occurrence < opening.date)
     )
       return fail("请选择起账日至到账日期之间的归属日期");
+    if (
+      !undo &&
+      addingInvestment &&
+      opening.rows.some((row) => row.name === target)
+    )
+      return fail("账户名称已存在，请选择已有账户或更换名称");
     const n = parse(computed);
     if (!undo && holding) {
       if (valuation && (!qty || micros(amount) === null))
@@ -456,6 +482,9 @@ export default function Dashboard({
             : {
                 date,
                 clock,
+                new_investment: addingInvestment
+                  ? { category: investmentKind, unit: unit || null }
+                  : null,
                 refund_of:
                   mode === "退款" ? (editing?.refund_of ?? original?.id) : null,
                 mode,
@@ -1129,11 +1158,10 @@ export default function Dashboard({
                   key={m}
                   type={mode === m ? "primary" : "default"}
                   onClick={() => {
-                    if (m !== mode) {
-                      setUnits("");
-                      setBuyPrice("");
-                      if (holding || m === "资产估值") fill("");
-                    }
+                    if (m === mode) return;
+                    setUnits("");
+                    setBuyPrice("");
+                    if (holding || m === "资产估值") fill("");
                     choose(m);
                     rate("");
                     attribute("");
@@ -1196,7 +1224,7 @@ export default function Dashboard({
                 onChange={(value) => {
                   if (valuation) fill("");
                   select(value);
-                  if (!category) to("");
+                  if (!category && mode !== "投资买入") to("");
                 }}
                 aria-label="交易账户"
                 options={sources.map((a) => ({
@@ -1215,59 +1243,130 @@ export default function Dashboard({
                   : mode.startsWith("投资")
                     ? "投资账户"
                     : "信用卡"}
-              <Choice
-                value={target}
+              <Choice<string | number>
+                value={addingInvestment ? -1 : target}
                 onChange={(value) => {
                   setUnits("");
                   setBuyPrice("");
-                  to(value);
+                  fail("");
+                  setCreating(value === -1);
+                  to(typeof value === "string" ? value : "");
                 }}
                 aria-label="目标账户"
-                options={options.map((o) => ({
-                  value: o,
-                  label:
-                    o +
-                    " · " +
-                    money(accounts.find((a) => a.name === o)!.value),
-                }))}
+                options={[
+                  ...options.map((o) => ({
+                    value: o,
+                    label:
+                      o +
+                      " · " +
+                      money(accounts.find((a) => a.name === o)!.value),
+                  })),
+                  ...(mode === "投资买入"
+                    ? [{ value: -1, label: "＋ 新增投资账户" }]
+                    : []),
+                ]}
               />
             </label>
+          )}
+          {addingInvestment && (
+            <div className="new-investment">
+              <label>
+                账户名称
+                <input
+                  required
+                  maxLength={40}
+                  placeholder="输入投资账户名称"
+                  value={investmentName}
+                  onChange={(e) => {
+                    setInvestmentName(e.target.value);
+                    fail("");
+                  }}
+                />
+              </label>
+              <div>
+                <label>
+                  子分类
+                  <Choice
+                    aria-label="投资子分类"
+                    value={investmentKind}
+                    options={[
+                      { value: "", label: "未细分" },
+                      ...choices(categories.投资),
+                    ]}
+                    onChange={(value) => {
+                      setInvestmentKind(value);
+                      setUnit(
+                        (
+                          { 贵金属: "克", 股票: "股", 基金: "份" } as Record<
+                            string,
+                            string
+                          >
+                        )[value] ?? "",
+                      );
+                      setUnits("");
+                      setBuyPrice("");
+                    }}
+                  />
+                </label>
+                <label>
+                  计量单位
+                  <Choice
+                    aria-label="计量单位"
+                    value={unit}
+                    options={[
+                      { value: "", label: "仅记金额" },
+                      ...choices(positionUnits),
+                    ]}
+                    onChange={(value) => {
+                      setUnit(value);
+                      setUnits("");
+                      setBuyPrice("");
+                    }}
+                  />
+                </label>
+              </div>
+              <p>保存时创建零期初账户，并纳入投资持仓。</p>
+            </div>
           )}
           {holding && (
             <>
               {!valuation && (
-                <label className="trade-input">
-                  {sold ? "赎回" : "买入"}数量（{holding.unit}）
-                  <input
-                    value={units}
-                    onChange={(e) => setUnits(e.target.value)}
-                    inputMode="decimal"
-                    required
-                    placeholder="最多六位小数"
-                  />
-                </label>
+                <div className={buying ? "purchase-fields" : undefined}>
+                  <label className="trade-input">
+                    {sold ? "赎回" : "买入"}数量（{holding.unit}）
+                    <input
+                      value={units}
+                      onChange={(e) => setUnits(e.target.value)}
+                      inputMode="decimal"
+                      required
+                      placeholder="最多六位小数"
+                    />
+                  </label>
+                  {buying && (
+                    <label className="trade-input">
+                      买入单价（元 / {holding.unit}）
+                      <input
+                        inputMode="decimal"
+                        value={buyPrice}
+                        placeholder="填单价自动计算总成本"
+                        onChange={(e) => {
+                          setBuyPrice(e.target.value);
+                          fill("");
+                        }}
+                      />
+                    </label>
+                  )}
+                </div>
               )}
-              {buying && (
-                <label className="trade-input">
-                  买入单价（元 / {holding.unit}）
-                  <input
-                    inputMode="decimal"
-                    value={buyPrice}
-                    placeholder="选填，按数量自动计算总成本"
-                    onChange={(e) => {
-                      setBuyPrice(e.target.value);
-                      fill("");
-                    }}
-                  />
-                </label>
+              {!addingInvestment && (
+                <p>
+                  持有 {decimal(qty)} {holding.unit} · 账面单价{" "}
+                  {price(current, qty) || "—"} 元
+                  {valuation && computed && parse(computed) !== null
+                    ? " · 新市值 " + money(parse(computed)!) + " 元"
+                    : ""}
+                </p>
               )}
-              <p>
-                持有 {decimal(qty)} {holding.unit} · 账面单价{" "}
-                {price(current, qty) || "—"} 元
-                {valuation && computed && parse(computed) !== null
-                  ? " · 新市值 " + money(parse(computed)!) + " 元"
-                  : ""}
-              </p>
               <p>
                 {valuation
                   ? "输入每" + holding.unit + "的最新价格，估值只调整净资产。"
@@ -1277,7 +1376,7 @@ export default function Dashboard({
               </p>
             </>
           )}
-          {(!target || !account) && (
+          {((!target && !addingInvestment) || !account) && (
             <p>请先在「管理账户与期初余额」里添加所需账户。</p>
           )}
           <label>

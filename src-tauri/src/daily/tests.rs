@@ -50,6 +50,7 @@ fn add(
         db,
         rev,
         Some(Input {
+            new_investment: None,
             clock: String::new(),
             refund_of: None,
             quantity: None,
@@ -144,6 +145,7 @@ fn joint_scenario_and_close() -> Result<()> {
             &mut db,
             rev,
             Some(Input {
+                new_investment: None,
                 clock: String::new(),
                 refund_of: None,
                 quantity: None,
@@ -189,6 +191,7 @@ fn backup_restore_and_rounding() -> Result<()> {
         &mut db,
         rev,
         Some(Input {
+            new_investment: None,
             clock: String::new(),
             refund_of: None,
             quantity: None,
@@ -552,5 +555,53 @@ fn upgrade_v8_keeps_unknown_time_and_restores_backup() -> Result<()> {
     add(&mut db, "支出", "银行", "交通", "100", "2025-02-10")?;
     crate::manage::backup(&mut db, dir.path(), "yunque-legacy.db")?;
     assert_eq!(snapshot(&db)?.balances, old.balances);
+    Ok(())
+}
+
+#[test]
+fn first_buy_registers_account_atomically() -> Result<()> {
+    let mut db = setup()?;
+    let initial = snapshot(&db)?;
+    let s = crate::manage::close(&mut db, "2024-01", initial.revision)?;
+    let buy = |date: &str, qty: &str| Input {
+        new_investment: Some(NewInvestment {
+            category: "贵金属".into(),
+            unit: Some("克".into()),
+        }),
+        date: date.into(),
+        mode: "投资买入".into(),
+        account: "银行".into(),
+        target: "黄金".into(),
+        cents: "8000".into(),
+        quantity: Some(qty.into()),
+        note: String::new(),
+        interest: "0".into(),
+        months: 0,
+        occurrence: String::new(),
+        clock: String::new(),
+        refund_of: None,
+    };
+    for x in [buy("2024-01-31", "100000"), buy("2024-02-01", "0")] {
+        assert!(change(&mut db, s.revision, Some(x), None).is_err());
+        assert_eq!(snapshot(&db)?.opening.rows.len(), 3);
+    }
+    let after = change(&mut db, s.revision, Some(buy("2024-02-01", "100000")), None)?;
+    assert_eq!(after.opening.revision, initial.opening.revision);
+    assert_eq!(after.closed, "2024-01");
+    assert_eq!(after.balances, ["2000", "0", "1000", "8000", "0", "0"]);
+    let gold = &after.opening.rows[3];
+    assert_eq!(gold.cents, "0");
+    assert_eq!(gold.profile.as_ref().unwrap().portfolio, Some(true));
+    assert_eq!(gold.position.as_ref().unwrap().quantity, "0");
+    let pos = after.holdings[3].as_ref().unwrap();
+    assert_eq!(pos.quantity, "100000");
+    assert_eq!(pos.cost.as_deref(), Some("8000"));
+    assert!(change(
+        &mut db,
+        after.revision,
+        Some(buy("2024-02-02", "100000")),
+        None
+    )
+    .is_err());
     Ok(())
 }

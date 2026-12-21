@@ -105,6 +105,13 @@ fn save_profiles(db: &Connection, rows: &[Account]) -> Result<()> {
     Ok(())
 }
 
+pub fn valid_name(name: &str) -> bool {
+    !name.is_empty()
+        && name.trim() == name
+        && name.chars().count() <= 40
+        && !matches!(name, "期初净资产" | "待摊余额（自动）" | "待收收入（自动）")
+}
+
 // 借方为正，贷方为负。零余额账户只登记，不生成零金额分录。
 pub fn save(db: &mut Connection, mut book: Book) -> Result<Book> {
     let date = chrono::NaiveDate::parse_from_str(&book.date, "%Y-%m-%d")?;
@@ -188,14 +195,7 @@ pub fn save(db: &mut Connection, mut book: Book) -> Result<Book> {
     let mut seen = HashSet::new();
     for row in &mut book.rows {
         row.name = row.name.trim().to_owned();
-        if row.name.is_empty()
-            || row.name.chars().count() > 40
-            || matches!(
-                row.name.as_str(),
-                "期初净资产" | "待摊余额（自动）" | "待收收入（自动）"
-            )
-            || !seen.insert(row.name.clone())
-        {
+        if !valid_name(&row.name) || !seen.insert(row.name.clone()) {
             return Err("账户名称不能为空、重复或使用保留名称".into());
         }
         let amount = row.cents.parse::<i64>()?;

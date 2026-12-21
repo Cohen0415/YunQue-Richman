@@ -449,3 +449,28 @@
   text-align: center;
   padding-inline: 0;
 }
+
+.new-investment {
+  background: var(--tint);
+  border: 1px solid var(--highlight);
+  border-radius: 12px;
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+}
+.purchase-fields,
+.new-investment > div {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.new-investment p {
+  color: var(--muted);
+}
+#entry .purchase-fields .trade-input {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+#entry:has(.new-investment) {
+  gap: 12px;
+}

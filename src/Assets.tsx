@@ -7,7 +7,7 @@ import { Settings2 } from "lucide-react";
 import { assets, money, parse, type Row, type Profile } from "./model";
 import "./assets.css";
 
-const categories: Record<string, string[]> = {
+export const categories: Record<string, string[]> = {
   现金: ["人民币", "外币"],
   银行: ["活期存款", "工资卡", "其他存款"],
   电子钱包: ["微信", "支付宝", "其他钱包"],

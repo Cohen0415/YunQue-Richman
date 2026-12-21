@@ -82,7 +82,18 @@ function App() {
   if (loading)
     return <div className="loading">{error || "正在打开本地账本…"}</div>;
   if (!editing && saved)
-    return <Dashboard page={page} view={view} onEdit={() => edit(true)} />;
+    return (
+      <Dashboard
+        page={page}
+        view={view}
+        onEdit={(opening) => {
+          const book = fromDb(opening);
+          setSaved(book);
+          setDraft(book);
+          edit(true);
+        }}
+      />
+    );
   const { rows, date } = draft;
   const sum = (types: string[]) =>
     rows.reduce(

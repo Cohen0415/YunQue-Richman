@@ -154,7 +154,53 @@ pub fn init(db: &mut Connection, dir: &Path) -> Result<()> {
 }
 
 #[derive(Deserialize, Serialize, Debug)]
+pub struct NewInvestment {
+    pub category: String,
+    pub unit: Option<String>,
+}
+
+impl NewInvestment {
+    // 仅登记零余额账户，不重建期初凭证或清除已有对账记录。
+    fn register(&self, tx: &rusqlite::Transaction, book: &Book, name: &str) -> Result<()> {
+        if book.rows.len() >= 200 {
+            return Err("账户数量已达上限（200 个）".into());
+        }
+        if !ledger::valid_name(name) || book.rows.iter().any(|row| row.name == name) {
+            return Err("请使用未重复的账户名称，不能使用保留名称".into());
+        }
+        if self.category.chars().count() > 24 {
+            return Err("请检查资产分类".into());
+        }
+        tx.execute(
+            "INSERT OR IGNORE INTO accounts(name,kind) VALUES (?,'投资')",
+            [name],
+        )?;
+        let account: i64 = tx.query_row(
+            "SELECT id FROM accounts WHERE name=? AND kind='投资'",
+            [name],
+            |r| r.get(0),
+        )?;
+        tx.execute(
+            "INSERT INTO opening_accounts(voucher_id,account_id) VALUES (?,?)",
+            params![book.revision, account],
+        )?;
+        tx.execute("INSERT INTO asset_profiles(account_id,category,liquid,earning,upkeep,depreciating,personal,portfolio) VALUES (?,?,0,0,0,0,0,1)",params![account,self.category.trim()])?;
+        if let Some(unit) = &self.unit {
+            crate::position::Position {
+                unit: unit.clone(),
+                quantity: "0".into(),
+                cost: Some("0".into()),
+            }
+            .save(tx, book.revision, account, "投资", 0)?;
+        }
+        Ok(())
+    }
+}
+
+#[derive(Deserialize, Serialize, Debug)]
 pub struct Input {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub new_investment: Option<NewInvestment>,
     pub date: String,
     pub mode: String,
     pub account: String,
@@ -352,6 +398,7 @@ pub fn snapshot(db: &Connection) -> Result<State> {
             recorded: r.get(16)?,
             valuation: r.get::<_, Option<i64>>(12)?.map(|v| v.to_string()),
             input: Input {
+                new_investment: None,
                 clock: r.get(13)?,
                 refund_of,
                 date,
@@ -437,9 +484,18 @@ pub fn change(
     undo: Option<i64>,
 ) -> Result<State> {
     let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
-    let current = snapshot(&tx)?;
+    let mut current = snapshot(&tx)?;
     if revision != current.revision {
         return Err("账本已更新，请重新打开".into());
+    }
+    if let Some(x) = &input {
+        if let Some(new) = &x.new_investment {
+            if x.mode != "投资买入" {
+                return Err("仅投资买入可以新增投资账户".into());
+            }
+            new.register(&tx, &current.opening, &x.target)?;
+            current = snapshot(&tx)?;
+        }
     }
     let replacing = undo.is_some() && input.is_some();
     let (old_id, old_log, sort_id) = if let Some(old) = undo {
