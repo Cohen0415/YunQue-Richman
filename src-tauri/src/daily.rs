@@ -9,7 +9,7 @@ mod tests;
 
 pub fn init(db: &mut Connection, dir: &Path) -> Result<()> {
     let version: i64 = db.query_row("PRAGMA user_version", [], |r| r.get(0))?;
-    if version > 13 {
+    if version > 14 {
         return Err("请用新版云雀打开账本".into());
     }
     db.execute_batch("PRAGMA foreign_keys=ON")?;
@@ -196,6 +196,21 @@ pub fn init(db: &mut Connection, dir: &Path) -> Result<()> {
         tx.execute_batch(include_str!("../migrations/013.sql"))?;
         tx.commit()?;
     }
+    if version < 14 {
+        if version == 13 {
+            db.backup(
+                "main",
+                dir.join(format!(
+                    "ledger-v13-{}.db",
+                    chrono::Local::now().timestamp_micros()
+                )),
+                None,
+            )?;
+        }
+        let tx = db.transaction()?;
+        tx.execute_batch(include_str!("../migrations/014.sql"))?;
+        tx.commit()?;
+    }
     Ok(())
 }
 
@@ -267,6 +282,8 @@ pub struct Input {
     pub occurrence: String,
     pub quantity: Option<String>,
     pub fee: Option<String>,
+    #[serde(default)]
+    pub fee_included: bool,
     pub loan: Option<String>,
     #[serde(default)]
     pub clock: String,
@@ -348,7 +365,14 @@ pub fn snapshot(db: &Connection) -> Result<State> {
         let n: i64 = r.get(4)?;
         let (d, dk, c, _ck): (String, String, String, String) =
             (r.get(5)?, r.get(6)?, r.get(7)?, r.get(8)?);
-        let interest: i64 = r.get(9)?;
+        let difference: i64 = r.get(9)?;
+        let transfer_fee = mode == "转账" && difference > 0;
+        let category: String = r.get(11)?;
+        let (interest, fee) = if transfer_fee {
+            (0, Some(difference))
+        } else {
+            (difference, r.get::<_, Option<i64>>(17)?)
+        };
         use rusqlite::OptionalExtension;
         let trade = if physical::is_event(&mode)
             || matches!(
@@ -506,12 +530,17 @@ pub fn snapshot(db: &Connection) -> Result<State> {
                 months: 0,
                 occurrence: String::new(),
                 quantity: trade.map(|t| t.0),
-                fee: r.get::<_, Option<i64>>(17)?.map(|v| v.to_string()),
+                fee: fee.map(|v| v.to_string()),
+                fee_included: transfer_fee && category == "转账手续费（内扣）",
                 loan: r.get(18)?,
             },
             allocation,
             parent: r.get(10)?,
-            category: r.get(11)?,
+            category: if transfer_fee {
+                "转账手续费".into()
+            } else {
+                category
+            },
             lines: details,
         });
     }
@@ -980,7 +1009,32 @@ fn record(tx: &Connection, current: &State, x: &Input) -> Result<i64> {
             if a == b {
                 return Err("不能转入同一账户".into());
             }
-            root(&[(b, n), (a, -n)])
+            // cents 是实际扣款，内扣与额外扣费只影响编辑时的金额回填。
+            let fee = x.fee.as_deref().unwrap_or("0").parse::<i64>()?;
+            if !(0..n).contains(&fee) {
+                return Err("手续费不能为负，且实际到账必须大于零".into());
+            }
+            if fee == 0 {
+                return root(&[(b, n), (a, -n)]);
+            }
+            let label = if x.fee_included {
+                "转账手续费（内扣）"
+            } else {
+                "转账手续费"
+            };
+            post(
+                tx,
+                &x.date,
+                &x.mode,
+                &x.note,
+                None,
+                label,
+                &[
+                    (b, n - fee),
+                    (category("转账手续费", "支出")?, fee),
+                    (a, -n),
+                ],
+            )
         }
         _ => Err("交易类型错误".into()),
     }

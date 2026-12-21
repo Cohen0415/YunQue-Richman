@@ -97,7 +97,7 @@
   flex-wrap: wrap;
   gap: 8px;
 }
-#entry label {
+#entry label:not(.ant-segmented-item) {
   display: grid;
   grid-template-columns: 70px minmax(0, 1fr);
 }
@@ -519,4 +519,19 @@
   padding-top: 9px;
   border-top: 1px solid var(--highlight);
   font-weight: 600;
+}
+
+#entry .ant-segmented-item {
+  display: block;
+  text-align: center;
+}
+.transfer-preview {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  border-radius: 10px;
+  padding: 12px 14px;
+  background: var(--tint);
+  font-variant-numeric: tabular-nums;
 }

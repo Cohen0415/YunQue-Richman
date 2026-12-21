@@ -163,12 +163,15 @@ export default function Dashboard({
     return sorts[n] ? n : 0;
   });
   const [manual, journal] = useState(false);
+  const [transferFee, setTransferFee] = useState("");
+  const [included, setIncluded] = useState(false);
   const [interest, rate] = useState("");
   const [months, spread] = useState("12");
   const [occurrence, attribute] = useState("");
   const [paid, setPaid] = useState(false);
   const [error, fail] = useState("");
   const [mode, choose] = useState("");
+  const transfer = mode === "转账";
   const [source, select] = useState("");
   const [dest, to] = useState("");
   const [creating, setCreating] = useState(false);
@@ -210,6 +213,8 @@ export default function Dashboard({
     setBuyPrice("");
     fill("");
     rate("");
+    setTransferFee("");
+    setIncluded(false);
     attribute("");
     to("");
     write("");
@@ -342,7 +347,12 @@ export default function Dashboard({
     choose(e.mode);
     select(e.account);
     to(["预付分摊", "跨期收入"].includes(e.mode) ? e.category : e.target);
-    rate(numeric(e.fee ?? (e.interest || "0")));
+    const extraFee =
+      e.mode === "转账" && !e.fee_included ? BigInt(e.fee ?? 0) : 0n;
+    if (e.mode === "转账") {
+      setIncluded(!!e.fee_included);
+      setTransferFee(e.fee ? numeric(e.fee) : "");
+    } else rate(numeric(e.fee ?? (e.interest || "0")));
     write(e.note);
     spread(String(children.length || 12));
     attribute(children[0]?.date ?? "");
@@ -352,7 +362,7 @@ export default function Dashboard({
     fill(
       e.valuation && pos
         ? price(BigInt(e.valuation), BigInt(pos.quantity))
-        : numeric(e.valuation ?? e.cents),
+        : numeric(e.valuation ?? String(BigInt(e.cents) - extraFee)),
     );
   }
   const valuation = mode === "资产估值";
@@ -468,6 +478,13 @@ export default function Dashboard({
                   ).replaceAll(",", "")
                 : ""
             : amount;
+  const charge = transfer ? parse(transferFee) : 0n;
+  const requested = parse(computed);
+  const deduction =
+    requested && charge !== null
+      ? requested + (included && transfer ? 0n : charge)
+      : requested;
+  const arrival = deduction && charge !== null ? deduction - charge : null;
   async function save(undo: number | null = null) {
     if (
       !undo &&
@@ -481,7 +498,13 @@ export default function Dashboard({
       opening.rows.some((row) => row.name === target)
     )
       return fail("账户名称已存在，请选择已有账户或更换名称");
-    const n = parse(computed);
+    const n = deduction;
+    if (!undo && transfer) {
+      if (charge === null) return fail("手续费请填写非负金额，最多两位小数");
+      if (arrival !== null && arrival <= 0n)
+        return fail("手续费必须小于转账金额");
+      if (n && n > 99999999999999n) return fail("实际扣款超出金额上限");
+    }
     if (!undo && sale && (fee === null || (buyPrice && gross === null)))
       return fail("请检查卖出单价和手续费");
     if (!undo && holding) {
@@ -552,7 +575,8 @@ export default function Dashboard({
                 quantity: holding && !valuation ? String(count) : null,
                 note: note.trim(),
                 interest: sale ? "0" : String(parse(interest) ?? 0n),
-                fee: sale ? String(fee) : null,
+                fee: transfer ? String(charge) : sale ? String(fee) : null,
+                fee_included: transfer && included,
                 months: mode === "预付分摊" ? Number(months) : 0,
                 occurrence,
               },
@@ -939,6 +963,12 @@ export default function Dashboard({
                                   ? e.category
                                   : e.target)
                               : ""}
+                          {e.mode === "转账" &&
+                            e.fee &&
+                            " · 到账 " +
+                              money(BigInt(e.cents) - BigInt(e.fee)) +
+                              " · 手续费 " +
+                              money(BigInt(e.fee))}
                           {e.mode === "偿还贷款" &&
                             " · 利息 " + money(BigInt(e.interest))}
                           {e.mode === "跨期收入" &&
@@ -1322,6 +1352,8 @@ export default function Dashboard({
                           fill("");
                         choose(m);
                         rate("");
+                        setTransferFee("");
+                        setIncluded(false);
                         attribute("");
                         to("");
                         fail("");
@@ -1345,32 +1377,36 @@ export default function Dashboard({
             <input
               id="amount"
               aria-label={
-                sale
-                  ? "实际到账"
-                  : gift
-                    ? "受赠市值"
-                    : holding && valuation
-                      ? "最新单价"
-                      : buying
-                        ? "买入总成本"
-                        : "金额"
+                transfer
+                  ? "转账金额"
+                  : sale
+                    ? "实际到账"
+                    : gift
+                      ? "受赠市值"
+                      : holding && valuation
+                        ? "最新单价"
+                        : buying
+                          ? "买入总成本"
+                          : "金额"
               }
               inputMode="decimal"
               readOnly={!!holding && sold && !sale}
               placeholder={
-                sale
-                  ? "实际到账（扣除手续费后）"
-                  : gift
-                    ? "受赠市值（元）"
-                    : buying
-                      ? "买入总成本（元）"
-                      : holding && valuation
-                        ? "最新单价（元 / " + holding.unit + "）"
-                        : holding && sold
-                          ? "按赎回数量计算"
-                          : valuation
-                            ? "新的资产总价值"
-                            : "¥ 0.00"
+                transfer
+                  ? "转账金额（元）"
+                  : sale
+                    ? "实际到账（扣除手续费后）"
+                    : gift
+                      ? "受赠市值（元）"
+                      : buying
+                        ? "买入总成本（元）"
+                        : holding && valuation
+                          ? "最新单价（元 / " + holding.unit + "）"
+                          : holding && sold
+                            ? "按赎回数量计算"
+                            : valuation
+                              ? "新的资产总价值"
+                              : "¥ 0.00"
               }
               value={valuation ? amount : computed}
               onChange={(e) => {
@@ -1400,7 +1436,9 @@ export default function Dashboard({
                     ? "估值账户"
                     : isIncome || sold || borrowing || mode === "收回借款"
                       ? "收款账户"
-                      : "付款账户"}
+                      : transfer
+                        ? "转出账户"
+                        : "付款账户"}
                 <Choice
                   value={account}
                   onChange={(value) => {
@@ -1458,6 +1496,49 @@ export default function Dashboard({
                   ]}
                 />
               </label>
+            )}
+            {transfer && (
+              <>
+                <label>
+                  手续费
+                  <input
+                    aria-label="转账手续费"
+                    inputMode="decimal"
+                    placeholder="选填（元）"
+                    value={transferFee}
+                    onChange={(e) => setTransferFee(e.target.value)}
+                  />
+                </label>
+                {charge !== null && charge > 0n && (
+                  <>
+                    <Segmented
+                      block
+                      options={[
+                        { label: "额外扣除", value: "extra" },
+                        { label: "从转账金额内扣", value: "included" },
+                      ]}
+                      value={included ? "included" : "extra"}
+                      onChange={(v) => setIncluded(v === "included")}
+                    />
+                    {arrival !== null && (
+                      <div className="transfer-preview" aria-live="polite">
+                        {arrival > 0n ? (
+                          <>
+                            <span>
+                              实际扣款 <b>{money(deduction!)} 元</b>
+                            </span>
+                            <span>
+                              实际到账 <b>{money(arrival)} 元</b>
+                            </span>
+                          </>
+                        ) : (
+                          "手续费必须小于转账金额"
+                        )}
+                      </div>
+                    )}
+                  </>
+                )}
+              </>
             )}
             {addingInvestment && (
               <div className="new-investment">

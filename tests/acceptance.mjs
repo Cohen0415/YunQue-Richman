@@ -195,3 +195,16 @@ assert.equal(car.changes.get("资产处置损益").value,-60000n);
 assert.equal(car.endNet-car.startNet,-110000n);
 assert.ok(archivedAssets(carData).has("汽车"));
 assert.equal(report(carData,"2024-01",false,"2024-02-29").balances.get("汽车").value,900000n);
+
+const wallet=JSON.parse(readFileSync(file+".fee","utf8"));
+rmSync(file+".fee");
+const withdrawal=report(wallet,"2024-02",false,"2024-02-29");
+assert.deepEqual(withdrawal.issues,[]);
+for(const statement of [withdrawal.accrual,withdrawal.settled]){
+  assert.equal(statement.incoming,0n);
+  assert.equal(statement.out,800n);
+  assert.equal(statement.net,-800n);
+}
+assert.equal(withdrawal.delta,-800n);
+assert.equal(withdrawal.groups[0].value,-800n);
+assert.equal(withdrawal.endNet-withdrawal.startNet,-800n);

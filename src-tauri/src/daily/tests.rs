@@ -51,6 +51,7 @@ fn add(
         rev,
         Some(Input {
             fee: None,
+            fee_included: false,
             loan: None,
             new_investment: None,
             clock: String::new(),
@@ -148,6 +149,7 @@ fn joint_scenario_and_close() -> Result<()> {
             rev,
             Some(Input {
                 fee: None,
+                fee_included: false,
                 loan: None,
                 new_investment: None,
                 clock: String::new(),
@@ -196,6 +198,7 @@ fn backup_restore_and_rounding() -> Result<()> {
         rev,
         Some(Input {
             fee: None,
+            fee_included: false,
             loan: None,
             new_investment: None,
             clock: String::new(),
@@ -571,6 +574,7 @@ fn first_buy_registers_account_atomically() -> Result<()> {
     let s = crate::manage::close(&mut db, "2024-01", initial.revision)?;
     let buy = |date: &str, qty: &str| Input {
         fee: None,
+        fee_included: false,
         loan: None,
         new_investment: Some(NewInvestment {
             category: "贵金属".into(),
@@ -740,5 +744,62 @@ fn physical_disposal_and_reversal() -> Result<()> {
     }
     assert_eq!(s.balances[5], "0");
     assert_eq!(s.holdings[5].as_ref().unwrap().quantity, "0");
+    Ok(())
+}
+
+#[test]
+fn wallet_transfer_fee() -> Result<()> {
+    let mut db = setup()?;
+    let mut book = snapshot(&db)?.opening;
+    book.rows[0].cents = "0".into();
+    book.rows.push(Account {
+        name: "微信".into(),
+        kind: "电子钱包".into(),
+        cents: "1000000".into(),
+        profile: None,
+        position: None,
+    });
+    ledger::save(&mut db, book)?;
+    let initial = snapshot(&db)?;
+    let transfer = |cents: &str, fee: &str, included: bool| -> Input {
+        serde_json::from_value(serde_json::json!({"mode":"转账","date":"2024-02-01","account":"微信","target":"银行","cents":cents,"fee":fee,"fee_included":included,"note":""})).unwrap()
+    };
+    let s = change(
+        &mut db,
+        initial.revision,
+        Some(transfer("800800", "800", false)),
+        None,
+    )?;
+    assert_eq!(s.entries.len(), 1);
+    assert_eq!(s.entries[0].lines.len(), 3);
+    assert_eq!(s.entries[0].input.fee.as_deref(), Some("800"));
+    assert_eq!(s.entries[0].input.interest, "0");
+    assert_eq!(s.balances[3], "199200");
+    assert_eq!(s.balances[0], "800000");
+    if let Ok(path) = std::env::var("YUNQUE_TEST_FIXTURE") {
+        std::fs::write(format!("{path}.fee"), serde_json::to_vec(&s)?)?;
+    }
+    for fee in ["-1", "800000", "800001"] {
+        assert!(change(
+            &mut db,
+            s.revision,
+            Some(transfer("800000", fee, true)),
+            Some(s.entries[0].id)
+        )
+        .is_err());
+        assert_eq!(snapshot(&db)?.balances, s.balances);
+    }
+    let edited = change(
+        &mut db,
+        s.revision,
+        Some(transfer("800000", "800", true)),
+        Some(s.entries[0].id),
+    )?;
+    assert_eq!(edited.entries.len(), 1);
+    assert!(edited.entries[0].input.fee_included);
+    assert_eq!(edited.balances[3], "200000");
+    assert_eq!(edited.balances[0], "799200");
+    let undone = change(&mut db, edited.revision, None, Some(edited.entries[0].id))?;
+    assert_eq!(undone.balances, initial.balances);
     Ok(())
 }

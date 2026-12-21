@@ -81,7 +81,7 @@ pub fn backup(db: &mut Connection, dir: &Path, restore: &str) -> Result<Vec<Stri
                 old.execute_batch(include_str!("../migrations/005.sql"))?;
             }
             4 => old.execute_batch(include_str!("../migrations/005.sql"))?,
-            5..=13 => (),
+            5..=14 => (),
             _ => return Err("此版本的备份不支持直接恢复".into()),
         }
         if !old.table_exists(None, "opening_positions")? {
@@ -107,6 +107,9 @@ pub fn backup(db: &mut Connection, dir: &Path, restore: &str) -> Result<Vec<Stri
         }
         if old.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))? < 13 {
             old.execute_batch(include_str!("../migrations/013.sql"))?;
+        }
+        if old.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))? < 14 {
+            old.execute_batch(include_str!("../migrations/014.sql"))?;
         }
         crate::budget::init(&old)?;
         if old.query_row("PRAGMA integrity_check", [], |r| r.get::<_, String>(0))? != "ok"

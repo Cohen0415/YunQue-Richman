@@ -28,7 +28,7 @@ export default function Budget({
   const [busy, lock] = useState(false);
   const [ready, loaded] = useState(false);
   const [modal, context] = Modal.useModal();
-  const names = [all, ...categories, "贷款利息"];
+  const names = [all, ...categories, "贷款利息", "转账手续费"];
   useEffect(() => {
     let live = true;
     invoke<Limits>("budget", { month, values: null })

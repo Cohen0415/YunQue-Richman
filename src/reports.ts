@@ -28,6 +28,7 @@ export type Item = {
   realized?: string | null;
   holding_cost?: string | null;
   fee?: string | null;
+  fee_included?: boolean;
   clock?: string;
   recorded?: string;
   valuation?: string;
@@ -220,6 +221,11 @@ export function report(
     }
     if (!movement) continue;
     const m = e.mode;
+    if (m === "转账") {
+      add(flows[0], "转账手续费", movement, e);
+      add(paidOut, "转账手续费", -movement, e);
+      continue;
+    }
     const label = e.category || e.target;
     if (m === "高级凭证") {
       add(
@@ -373,7 +379,7 @@ export function report(
     ),
     total("收入合计", [...incomeRows.values()]),
     ...details(expenseRows, (name) =>
-      name === "贷款利息"
+      name === "贷款利息" || name === "转账手续费"
         ? "财务费用"
         : data.plan?.essential.includes(name)
           ? "必要支出"
