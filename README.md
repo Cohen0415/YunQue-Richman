@@ -15,10 +15,10 @@
 ## 快速使用
 
 <div align="center">
-  <a href="https://github.com/Cohen0415/YunQue-Richman/releases/latest/download/YunQue-Richman-windows-x64-setup.exe"><img src="docs/images/download-windows.svg" width="316" alt="下载 Windows 64 位安装包"></a>
-  <a href="https://github.com/Cohen0415/YunQue-Richman/releases/latest/download/YunQue-Richman-macos-universal.dmg"><img src="docs/images/download-macos.svg" width="316" alt="下载 macOS 通用版"></a>
+  <a href="https://github.com/Cohen0415/YunQue-Richman/releases/download/v0.14.4/YunQue-Richman-v0.14.4-windows-x64-setup.exe"><img src="docs/images/download-windows.svg" width="316" alt="下载 Windows 64 位安装包"></a>
+  <a href="https://github.com/Cohen0415/YunQue-Richman/releases/download/v0.14.4/YunQue-Richman-v0.14.4-macos-universal.dmg"><img src="docs/images/download-macos.svg" width="316" alt="下载 macOS 通用版"></a>
   <p>Windows 64 位　·　macOS 14+（Apple Silicon 和 Intel）　·　简体中文　·　免费开源</p>
-  <p><a href="https://github.com/Cohen0415/YunQue-Richman/releases/latest/download/YunQue-Richman-windows-x64-portable.zip">下载免安装版 ZIP</a>　·　<a href="#development">从源码启动</a>　·　<a href="docs/guide.md">使用手册</a>　·　<a href="docs/sample-report.pdf">查看报表样例</a></p>
+  <p><a href="https://github.com/Cohen0415/YunQue-Richman/releases/download/v0.14.4/YunQue-Richman-v0.14.4-windows-x64-portable.zip">下载免安装版 ZIP</a>　·　<a href="#development">从源码启动</a>　·　<a href="docs/guide.md">使用手册</a>　·　<a href="docs/sample-report.pdf">查看报表样例</a></p>
 </div>
 
 1. **安装并打开。** Windows 双击安装包，按提示完成安装。Mac 打开 DMG，把「云雀记账」拖入「应用程序」，再从那里打开。
