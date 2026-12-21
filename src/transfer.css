@@ -1,9 +1,25 @@
 .transfer-body {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
   overflow-wrap: anywhere;
   color: var(--ink);
   padding-top: 10px;
+}
+.transfer-body .ant-alert-content {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.transfer-path {
+  margin: 6px 0;
+  max-height: 8em;
+  overflow: auto;
+  padding: 8px 10px;
+  background: white;
+  border: 1px solid var(--highlight);
+  border-radius: 8px;
+  font-size: 13px;
+  user-select: text;
 }
 .transfer-file {
   display: flex;

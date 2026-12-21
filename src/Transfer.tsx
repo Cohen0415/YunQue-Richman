@@ -57,7 +57,7 @@ function TransferDialog({
   const [preview, inspect] = useState<Summary>();
   const [busy, lock] = useState(false);
   const [error, fail] = useState("");
-  const [result, done] = useState("");
+  const [result, done] = useState<{ message: string; backup?: string | null }>();
   function leave() {
     if (result && importing) location.reload();
     else close();
@@ -85,7 +85,7 @@ function TransferDialog({
           password,
         });
         if (!saved) return;
-        done("迁移文件已导出。");
+        done({ message: "迁移文件已导出。" });
       } else {
         if (!file) return fail("请选择 .yunque 文件");
         if (file.size > 64 * 1024 * 1024) return fail("文件超过 64 MB 上限");
@@ -99,13 +99,7 @@ function TransferDialog({
           inspect(info);
           return;
         }
-        done(
-          info.backup
-            ? "已导入。原账本及设置已备份到：" +
-                info.backup +
-                "。恢复该文件时使用本次迁移密码。"
-            : "已导入，可以打开账本了。",
-        );
+        done({ message: "账本已导入", backup: info.backup });
         try {
           localStorage.setItem("yunque.order", String(info.settings.order));
           localStorage.setItem("yunque.theme", info.settings.theme);
@@ -140,7 +134,18 @@ function TransferDialog({
     >
       <div className="transfer-body">
         {result ? (
-          <Alert type="success" message={result} showIcon />
+          <Alert
+            type="success"
+            showIcon
+            message={result.message}
+            description={result.backup && (
+              <>
+                原账本及设置已备份到：
+                <div className="transfer-path">{result.backup}</div>
+                恢复备份时，请使用本次迁移密码。
+              </>
+            )}
+          />
         ) : preview ? (
           <>
             <div className="transfer-summary">

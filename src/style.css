@@ -244,7 +244,7 @@ aside p {
   justify-content: center;
   margin: 14px 0;
 }
-[role="alert"] {
+[role="alert"]:not(.ant-alert) {
   color: #b4322a;
 }
 .loading {
