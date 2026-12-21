@@ -168,3 +168,16 @@ assert.deepEqual(pending(data,"2025-01-01").map(t=>t.kind),["盘点","月度","�
 assert.equal(pending(data,"2025-02-26")[0].key,"盘点2025-02");
 assert.equal(pending({...data,plan:{reviews:{"盘点2025-02":"完成"}}},"2025-02-28").length,0);
 assert.equal(range("2025-05","季度").first,"2025-04");
+
+import {review} from "../src/reviewMetrics.ts";
+const recap=review(saleData,"2024-02","季度","2024-04-01");
+assert.deepEqual(recap.months,["2024-01","2024-02","2024-03"]);
+assert.equal(recap.metrics.find(([k])=>k==="已实现卖出收益")[1],"399.00");
+assert.equal(recap.metrics.find(([k])=>k==="期末持仓浮盈亏")[1],"600.00");
+assert.equal(recap.metrics.find(([k])=>k==="储蓄率")[1],"—");
+assert.equal(recap.growth,105900n);
+const beforeSale=review(saleData,"2024-01","月度","2024-04-01");
+assert.equal(beforeSale.metrics.find(([k])=>k==="期末持仓浮盈亏")[1],"0.00");
+console.log("通过：期限拆分、借贷与受赠、卖出结转、净资产变动、跨年提醒及复盘指标");
+
+assert.ok(pending({...data,plan:{reviews:{"稍后月度2025-01":"2025-02-05"}}},"2025-02-06").some(t=>t.key==="月度2025-01"));

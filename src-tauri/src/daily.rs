@@ -252,6 +252,7 @@ pub struct Input {
 #[derive(Serialize, Debug)]
 struct Entry {
     realized: Option<String>,
+    holding_cost: Option<String>,
     sort_id: i64,
     recorded: String,
     valuation: Option<String>,
@@ -339,6 +340,7 @@ pub fn snapshot(db: &Connection) -> Result<State> {
             None
         };
         let mut realized = None;
+        let mut holding_cost = None;
         let mut allocation = vec![];
         let details = lines
             .query_map([r.get::<_, i64>(0)?], |line| {
@@ -413,6 +415,7 @@ pub fn snapshot(db: &Connection) -> Result<State> {
                         .map(str::parse::<i64>)
                         .transpose()?;
                     position.apply(&mode, trade.as_ref(), amounts[i], delta)?;
+                    holding_cost = position.cost.clone();
                     if matches!(mode.as_str(), "投资卖出" | "投资赎回") {
                         if let (Some(basis), Some(left)) = (before, &position.cost) {
                             realized = Some((n - basis + left.parse::<i64>()?).to_string());
@@ -452,6 +455,7 @@ pub fn snapshot(db: &Connection) -> Result<State> {
         };
         entries.push(Entry {
             realized,
+            holding_cost,
             id: r.get(0)?,
             sort_id: r.get(15)?,
             recorded: r.get(16)?,

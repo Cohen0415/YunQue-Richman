@@ -20,12 +20,12 @@ export async function makePdf(
   sheets: Sheet[],
   fontBytes: Uint8Array,
   stamp: string,
+  period = sheets[0].headers[1],
 ) {
   const doc = await PDFDocument.create();
   doc.registerFontkit(fontkit);
   const font = await doc.embedFont(fontBytes, { subset: true });
   const supported = new Set(font.getCharacterSet());
-  const period = sheets[0].headers[1];
   doc.setTitle(
     "云雀记账 · " +
       period +

@@ -2,6 +2,7 @@ import { splitTerm } from "./terms.ts";
 import type { Book } from "./model";
 export type Item = {
   realized?: string | null;
+  holding_cost?: string | null;
   fee?: string | null;
   clock?: string;
   recorded?: string;

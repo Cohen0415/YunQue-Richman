@@ -81,3 +81,28 @@ pub fn save_plan(
     let mut conn = db.lock()?;
     save(&mut conn, plan, revision).map_err(|e| e.to_string())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn save_is_versioned_and_does_not_touch_postings() -> Result<()> {
+        let mut db = Connection::open_in_memory()?;
+        daily::init(&mut db, std::path::Path::new("."))?;
+        let book = serde_json::from_value(
+            serde_json::json!({"date":"2024-01-01","revision":0,"rows":[{"name":"卡","kind":"银行","cents":"300000"}]}),
+        )?;
+        let rev = crate::ledger::save(&mut db, book)?.revision;
+        let old = serde_json::to_value(daily::snapshot(&db)?)?;
+        let plan = serde_json::from_value(
+            serde_json::json!({"terms":[{"name":"卡","kind":"银行","scope":"current","month":"2024-02","amount":"0","reserve":true}],"targets":{"2024净资产":"500000"},"reviews":{"月度2024-01":"2024-02-01"}}),
+        )?;
+        save(&mut db, plan, rev)?;
+        assert!(save(&mut db, Plan::default(), rev).is_err());
+        let after = serde_json::to_value(daily::snapshot(&db)?)?;
+        assert_eq!(old["balances"], after["balances"]);
+        assert_eq!(after["plan"]["terms"][0]["reserve"], true);
+        assert_eq!(after["plan"]["targets"]["2024净资产"], "500000");
+        Ok(())
+    }
+}

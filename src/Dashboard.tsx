@@ -120,6 +120,7 @@ const income = [
   "其他收入",
 ];
 import { automatic, report, type State } from "./reports";
+import Review, { Reminder } from "./Review";
 import BookManagement from "./BookManagement";
 import Reports from "./ReportPage";
 import { QuickLock } from "./Protection";
@@ -129,6 +130,7 @@ import Trend from "./Trend";
 const pages = {
   日常记账: LayoutDashboard,
   财务报表: ChartNoAxesCombined,
+  财务复盘: TrendingUp,
   账本管理: BookOpen,
   软件设置: Settings,
 };
@@ -216,7 +218,9 @@ export default function Dashboard({
         e.repeat ||
         structure ||
         checking ||
-        document.querySelector(".help-dialog,.transfer-dialog,.password-dialog")
+        document.querySelector(
+          ".help-dialog,.transfer-dialog,.password-dialog,.review-dialog",
+        )
       )
         return;
       if (e.key.toLowerCase() === "n" && !manual && !mode && data && !busy) {
@@ -544,7 +548,7 @@ export default function Dashboard({
         }),
       );
       if (!undo) {
-        view("日常记账");
+        if (page !== "财务复盘" || !valuation) view("日常记账");
         choose("");
         period(date.slice(0, 7));
         if (!editing || (filter && filter !== account && filter !== target))
@@ -696,7 +700,23 @@ export default function Dashboard({
             </div>
           )}
         </div>
-        {page === "软件设置" ? (
+        {page === "日常记账" && (
+          <Reminder data={data} set={set} go={() => view("财务复盘")} />
+        )}
+        {page === "财务复盘" ? (
+          <Review
+            data={data}
+            set={set}
+            categories={expense}
+            check={check}
+            estimate={(name, d) => {
+              open();
+              choose("资产估值");
+              select(name);
+              when(d);
+            }}
+          />
+        ) : page === "软件设置" ? (
           <SettingsPage data={data} />
         ) : page === "账本管理" ? (
           <BookManagement
