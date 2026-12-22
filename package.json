@@ -4,10 +4,14 @@
   "description": "云雀记账 · 个人离线记账与财务报表桌面应用",
   "license": "MIT",
   "repository": "github:Cohen0415/YunQue-Richman",
-  "engines": { "node": ">=24" },
+  "engines": {
+    "node": ">=24"
+  },
   "version": "0.14.4",
   "type": "module",
   "scripts": {
+    "format": "node scripts/format.mjs --write && cargo fmt --manifest-path src-tauri/Cargo.toml",
+    "format:check": "node scripts/format.mjs && cargo fmt --manifest-path src-tauri/Cargo.toml --check",
     "dev": "vite --port 1420 --strictPort",
     "build": "tsc --noEmit && vite build",
     "tauri": "tauri",
@@ -29,6 +33,7 @@
     "@tauri-apps/cli": "^2",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "prettier": "3.10.3",
     "typescript": "^5.9",
     "vite": "^6.4.6"
   }

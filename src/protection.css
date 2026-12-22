@@ -1,23 +1,23 @@
 .lockscreen {
-  display: grid;
-  min-height: 100vh;
-  place-items: center;
-  text-align: center;
+    display: grid;
+    min-height: 100vh;
+    place-items: center;
+    text-align: center;
 }
 .lockscreen section {
-  width: 380px;
-  padding: 42px;
+    width: 380px;
+    padding: 42px;
 }
 .lockscreen img {
-  width: 55px;
-  margin-bottom: 12px;
+    width: 55px;
+    margin-bottom: 12px;
 }
 .access {
-  display: grid;
-  gap: 15px;
-  margin-top: 22px;
+    display: grid;
+    gap: 15px;
+    margin-top: 22px;
 }
 .access input {
-  width: 100%;
-  height: 44px;
+    width: 100%;
+    height: 44px;
 }

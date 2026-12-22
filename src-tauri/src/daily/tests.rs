@@ -37,6 +37,7 @@ fn setup() -> Result<Connection> {
     std::fs::remove_dir(dir)?;
     Ok(db)
 }
+
 fn add(
     db: &mut Connection,
     mode: &str,
@@ -70,6 +71,7 @@ fn add(
         None,
     )
 }
+
 #[test]
 fn migration_and_credit() -> Result<()> {
     let mut db = setup()?;
@@ -99,6 +101,7 @@ fn migration_and_credit() -> Result<()> {
     assert_eq!(back.balances, ["10000", "0", "6000", "0", "0"]);
     Ok(())
 }
+
 #[test]
 fn transfer_and_guard() -> Result<()> {
     let mut db = setup()?;
@@ -189,6 +192,7 @@ fn joint_scenario_and_close() -> Result<()> {
     assert_eq!(after.balances[0], "0");
     Ok(())
 }
+
 #[test]
 fn backup_restore_and_rounding() -> Result<()> {
     let mut db = setup()?;

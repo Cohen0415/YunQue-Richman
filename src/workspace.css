@@ -1,231 +1,231 @@
 .dash {
-  --gutter: clamp(20px, 2vw, 40px);
-  --rule: 1px solid #e6ebed;
+    --gutter: clamp(20px, 2vw, 40px);
+    --rule: 1px solid #e6ebed;
 }
 .dash .intro {
-  margin: 24px 0 20px;
+    margin: 24px 0 20px;
 }
 .workspace,
 .dash .overview-side,
 .dash .history {
-  background: white;
-  border: var(--rule);
-  border-radius: 15px;
-  box-shadow: 0 4px 14px #1a403706;
-  overflow: hidden;
-  margin-bottom: 24px;
+    background: white;
+    border: var(--rule);
+    border-radius: 15px;
+    box-shadow: 0 4px 14px #1a403706;
+    overflow: hidden;
+    margin-bottom: 24px;
 }
 .workspace {
-  display: grid;
-  grid-template-columns: clamp(210px, 18vw, 320px) minmax(0, 1fr);
-  min-height: 420px;
+    display: grid;
+    grid-template-columns: clamp(210px, 18vw, 320px) minmax(0, 1fr);
+    min-height: 420px;
 }
 .workspace-nav {
-  padding: 24px 14px;
-  background: color-mix(in srgb, var(--primary) 2%, white);
-  border-right: var(--rule);
+    padding: 24px 14px;
+    background: color-mix(in srgb, var(--primary) 2%, white);
+    border-right: var(--rule);
 }
 .workspace-nav button {
-  cursor: pointer;
-  font: inherit;
-  background: none;
-  border: 0;
-  border-radius: 9px;
-  padding: 15px 16px;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  margin-bottom: 6px;
-  color: var(--muted);
+    cursor: pointer;
+    font: inherit;
+    background: none;
+    border: 0;
+    border-radius: 9px;
+    padding: 15px 16px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    margin-bottom: 6px;
+    color: var(--muted);
 }
 .workspace-nav button:hover {
-  background: var(--tint);
+    background: var(--tint);
 }
 .workspace-nav button[aria-current] {
-  color: var(--primary);
-  background: var(--highlight);
-  font-weight: 700;
+    color: var(--primary);
+    background: var(--highlight);
+    font-weight: 700;
 }
 .workspace-nav span {
-  margin-left: auto;
-  font-size: 13px;
+    margin-left: auto;
+    font-size: 13px;
 }
 .workspace-content {
-  min-width: 0;
-  padding: clamp(28px, 2.5vw, 48px);
+    min-width: 0;
+    padding: clamp(28px, 2.5vw, 48px);
 }
 .workspace-content section,
 .overview-side .summary {
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  box-shadow: none;
-  margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    margin: 0;
 }
 .workspace-content h2 {
-  font-size: 19px;
-  margin-bottom: 20px;
+    font-size: 19px;
+    margin-bottom: 20px;
 }
 .workspace-content section + section,
 .workspace-content h3 {
-  border-top: var(--rule);
-  padding-top: 28px;
-  margin-top: 32px;
+    border-top: var(--rule);
+    padding-top: 28px;
+    margin-top: 32px;
 }
 .workspace-content h3 {
-  font-size: 16px;
+    font-size: 16px;
 }
 .settings-page .workspace-content {
-  max-width: 1100px;
+    max-width: 1100px;
 }
 .settings-page img {
-  vertical-align: middle;
-  margin-right: 12px;
+    vertical-align: middle;
+    margin-right: 12px;
 }
 .settings-page .theme-options {
-  margin-top: 24px;
-  gap: 14px;
+    margin-top: 24px;
+    gap: 14px;
 }
 .settings-page .theme-options button {
-  padding: 18px 0;
-  gap: 12px;
+    padding: 18px 0;
+    gap: 12px;
 }
 .settings-page .theme-options button:not([aria-pressed="true"]) {
-  border-color: #e6ebed;
+    border-color: #e6ebed;
 }
 .settings-page .theme-options span {
-  width: 38px;
-  height: 38px;
+    width: 38px;
+    height: 38px;
 }
 .register-toolbar {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 26px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 26px;
 }
 .register-toolbar h2 {
-  margin: 0;
+    margin: 0;
 }
 .register-toolbar p {
-  font-size: 13px;
+    font-size: 13px;
 }
 .register-toolbar input {
-  margin-left: auto;
-  max-width: 30%;
+    margin-left: auto;
+    max-width: 30%;
 }
 .register-toolbar button {
-  height: 38px;
+    height: 38px;
 }
 .period-actions {
-  max-width: 530px;
+    max-width: 530px;
 }
 .activity-log span {
-  overflow-wrap: anywhere;
+    overflow-wrap: anywhere;
 }
 .activity-log time {
-  white-space: nowrap;
+    white-space: nowrap;
 }
 .account-register tr.group-total td {
-  background: var(--tint);
-  font-weight: 600;
-  padding: 11px 12px;
-  color: var(--primary);
-  text-align: right;
+    background: var(--tint);
+    font-weight: 600;
+    padding: 11px 12px;
+    color: var(--primary);
+    text-align: right;
 }
 .account-register tr.group-total td:first-child {
-  text-align: left;
+    text-align: left;
 }
 .account-register tbody tr:hover {
-  background: #f9fafb;
+    background: #f9fafb;
 }
 .preference,
 .period-actions,
 .activity-log,
 .setting-buttons {
-  display: flex;
-  align-items: center;
-  gap: 12px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
 }
 .preference {
-  justify-content: space-between;
-  flex-wrap: wrap;
-  line-height: 1.6;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    line-height: 1.6;
 }
 .preference p {
-  font-size: 13px;
-  margin-top: 3px;
+    font-size: 13px;
+    margin-top: 3px;
 }
 .preference + .preference {
-  margin-top: 20px;
-  padding-top: 20px;
-  border-top: 1px solid var(--highlight);
+    margin-top: 20px;
+    padding-top: 20px;
+    border-top: 1px solid var(--highlight);
 }
 .setting-buttons,
 .period-actions {
-  flex-wrap: wrap;
+    flex-wrap: wrap;
 }
 .restore-row .choice {
-  min-width: 0;
-  flex: 1;
+    min-width: 0;
+    flex: 1;
 }
 .period-actions {
-  margin-top: 20px;
+    margin-top: 20px;
 }
 .period-actions .ant-picker {
-  min-width: 145px;
-  flex: 1;
+    min-width: 145px;
+    flex: 1;
 }
 .period-control p {
-  line-height: 1.7;
+    line-height: 1.7;
 }
 .activity-log {
-  padding: 14px 0;
-  border-top: 1px solid var(--tint);
-  color: var(--muted);
-  font-size: 13px;
+    padding: 14px 0;
+    border-top: 1px solid var(--tint);
+    color: var(--muted);
+    font-size: 13px;
 }
 .activity-log time {
-  margin-left: auto;
+    margin-left: auto;
 }
 .activity-log:last-child {
-  padding-bottom: 0;
+    padding-bottom: 0;
 }
 .account-register {
-  overflow-x: auto;
+    overflow-x: auto;
 }
 .account-register th,
 .account-register td {
-  padding: 16px 10px;
+    padding: 16px 10px;
 }
 .account-register td:first-child {
-  white-space: normal;
-  overflow-wrap: anywhere;
-  min-width: 90px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    min-width: 90px;
 }
 .account-register td:nth-child(2),
 .account-register th:nth-child(2) {
-  text-align: left;
-  color: var(--muted);
-  white-space: normal;
+    text-align: left;
+    color: var(--muted);
+    white-space: normal;
 }
 .account-register tr:last-child td {
-  border: 0;
+    border: 0;
 }
 
 @media (min-width: 1580px) {
-  .row {
-    padding: 8px 0;
-  }
-  .row > input,
-  .row .choice {
-    height: 42px;
-  }
-  .account-register td,
-  .account-register th {
-    padding: 19px 14px;
-  }
-  body {
-    font-size: 15px;
-  }
+    .row {
+        padding: 8px 0;
+    }
+    .row > input,
+    .row .choice {
+        height: 42px;
+    }
+    .account-register td,
+    .account-register th {
+        padding: 19px 14px;
+    }
+    body {
+        font-size: 15px;
+    }
 }

@@ -22,9 +22,11 @@ pub struct Plan {
     muted: bool,
     essential: Vec<String>,
 }
+
 fn amount(s: &str) -> bool {
     s.parse::<u64>().is_ok_and(|n| n <= 99_999_999_999_999)
 }
+
 fn validate(plan: &Plan) -> Result<()> {
     if plan.terms.iter().any(|t| {
         !matches!(t.scope.as_str(), "current" | "long" | "split" | "unknown")
@@ -38,6 +40,7 @@ fn validate(plan: &Plan) -> Result<()> {
     }
     Ok(())
 }
+
 pub fn read(db: &Connection) -> Result<Plan> {
     let row = db
         .query_row(
@@ -54,6 +57,7 @@ pub fn read(db: &Connection) -> Result<Plan> {
     validate(&plan)?;
     Ok(plan)
 }
+
 fn save(db: &mut Connection, mut plan: Plan, revision: i64) -> Result<Plan> {
     let tx = db.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
     if daily::snapshot(&tx)?.revision != revision || read(&tx)?.revision != plan.revision {
@@ -72,6 +76,7 @@ fn save(db: &mut Connection, mut plan: Plan, revision: i64) -> Result<Plan> {
     tx.commit()?;
     Ok(plan)
 }
+
 #[tauri::command]
 pub fn save_plan(
     db: tauri::State<Db>,

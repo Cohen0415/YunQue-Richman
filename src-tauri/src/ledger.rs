@@ -291,6 +291,7 @@ mod tests {
             rows,
         }
     }
+
     #[test]
     fn reopening_and_correction() -> Result<()> {
         let mut db = Connection::open_in_memory()?;
@@ -317,6 +318,7 @@ mod tests {
         assert!(db.execute("DELETE FROM postings", []).is_err());
         Ok(())
     }
+
     #[test]
     fn rollback_after_reversal() -> Result<()> {
         let mut db = Connection::open_in_memory()?;

@@ -1,0 +1,12 @@
+{
+  "tabWidth": 4,
+  "useTabs": false,
+  "printWidth": 110,
+  "endOfLine": "auto",
+  "overrides": [
+    {
+      "files": ["*.json", "*.yml", "*.yaml", "*.md", "*.html"],
+      "options": { "tabWidth": 2 }
+    }
+  ]
+}

@@ -702,6 +702,7 @@ pub fn change(
     tx.commit()?;
     Ok(result)
 }
+
 fn post(
     tx: &Connection,
     date: &str,
@@ -730,6 +731,7 @@ fn post(
     )?;
     Ok(id)
 }
+
 fn record(tx: &Connection, current: &State, x: &Input) -> Result<i64> {
     let date = chrono::NaiveDate::parse_from_str(&x.date, "%Y-%m-%d")?;
     if date.to_string() != x.date
@@ -1059,6 +1061,7 @@ pub fn stamp(
     )?;
     Ok(())
 }
+
 pub fn reverse(
     tx: &Connection,
     current: &State,
@@ -1125,6 +1128,7 @@ pub fn reconcile(
     let mut conn = db.lock()?;
     reconcile_account(&mut conn, revision, &account, checked, actual).map_err(|e| e.to_string())
 }
+
 fn reconcile_account(
     db: &mut Connection,
     revision: i64,

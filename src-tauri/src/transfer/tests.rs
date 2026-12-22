@@ -58,9 +58,11 @@ fn setup(name: &str) -> Result<Connection> {
     assert_eq!(daily::snapshot(&db)?.revision, rev);
     Ok(db)
 }
+
 fn rows(db: &Connection) -> Result<serde_json::Value> {
     Ok(serde_json::to_value(collect(db, prefs())?.tables)?)
 }
+
 fn prefs() -> Preferences {
     Preferences {
         theme: "#2363ad".into(),

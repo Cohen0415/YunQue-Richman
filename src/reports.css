@@ -1,100 +1,100 @@
 .report-controls {
-  align-items: center;
+    align-items: center;
 }
 .report-actions {
-  margin-left: auto;
-  display: flex;
-  gap: 8px;
+    margin-left: auto;
+    display: flex;
+    gap: 8px;
 }
 .report-page .paper section {
-  padding: 24px 28px;
+    padding: 24px 28px;
 }
 .report-page table {
-  font-variant-numeric: tabular-nums;
+    font-variant-numeric: tabular-nums;
 }
 .report-page td:first-child {
-  width: 30%;
+    width: 30%;
 }
 .report-page section p {
-  line-height: 1.65;
+    line-height: 1.65;
 }
 .tools,
 .modes {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
 }
 .modes button {
-  flex: 1 0 95px;
+    flex: 1 0 95px;
 }
 .tabs {
-  margin: 16px 0 24px;
+    margin: 16px 0 24px;
 }
 
 .verified {
-  color: #187357;
+    color: #187357;
 }
 .scroll {
-  overflow: auto;
-  margin-top: 14px;
+    overflow: auto;
+    margin-top: 14px;
 }
 table {
-  border-collapse: collapse;
-  width: 100%;
-  text-align: right;
-  white-space: nowrap;
+    border-collapse: collapse;
+    width: 100%;
+    text-align: right;
+    white-space: nowrap;
 }
 th,
 td {
-  padding: 12px 10px;
-  border-bottom: 1px solid #e5eeeb;
+    padding: 12px 10px;
+    border-bottom: 1px solid #e5eeeb;
 }
 th {
-  font-weight: 500;
-  color: var(--muted);
-  font-size: 13px;
+    font-weight: 500;
+    color: var(--muted);
+    font-size: 13px;
 }
 td:first-child,
 th:first-child {
-  text-align: left;
+    text-align: left;
 }
 .subtotal {
-  background: var(--tint);
-  font-weight: 600;
+    background: var(--tint);
+    font-weight: 600;
 }
 .report-page tbody tr:hover {
-  background: var(--highlight);
-  cursor: pointer;
+    background: var(--highlight);
+    cursor: pointer;
 }
 [role="status"] {
-  color: var(--primary);
+    color: var(--primary);
 }
 @media print {
-  header,
-  .intro,
-  .tools,
-  .plans,
-  aside,
-  .ant-modal-root {
-    display: none !important;
-  }
-  .report-page {
-    display: block;
-  }
-  .scroll {
-    overflow: visible;
-  }
-  .dash {
-    width: 100%;
-  }
-  table {
-    font-size: 11px;
-    white-space: normal;
-    overflow-wrap: anywhere;
-  }
-  section {
-    border: none;
-    padding: 0;
-    overflow: visible;
-  }
+    header,
+    .intro,
+    .tools,
+    .plans,
+    aside,
+    .ant-modal-root {
+        display: none !important;
+    }
+    .report-page {
+        display: block;
+    }
+    .scroll {
+        overflow: visible;
+    }
+    .dash {
+        width: 100%;
+    }
+    table {
+        font-size: 11px;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+    section {
+        border: none;
+        padding: 0;
+        overflow: visible;
+    }
 }

@@ -1,53 +1,53 @@
 .guide-example strong {
-  color: white;
+    color: white;
 }
 .help-dialog p {
-  color: var(--muted);
-  line-height: 1.8;
-  margin: 16px 0;
+    color: var(--muted);
+    line-height: 1.8;
+    margin: 16px 0;
 }
 .guide-card {
-  background: linear-gradient(125deg, var(--deep), var(--primary));
-  color: white;
-  padding: 20px 24px;
-  border-radius: 14px;
-  margin-top: 16px;
+    background: linear-gradient(125deg, var(--deep), var(--primary));
+    color: white;
+    padding: 20px 24px;
+    border-radius: 14px;
+    margin-top: 16px;
 }
 .guide-card > div:first-child,
 .help-actions {
-  display: flex;
-  align-items: center;
-  gap: 10px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
 }
 .guide-card > div:first-child,
 .guide-card small {
-  color: var(--highlight);
-  font-size: 12px;
+    color: var(--highlight);
+    font-size: 12px;
 }
 .guide-card h3 {
-  font-size: 21px;
-  margin: 10px 0 18px;
+    font-size: 21px;
+    margin: 10px 0 18px;
 }
 .guide-example > div {
-  display: flex;
-  justify-content: space-between;
-  padding: 5px 0;
+    display: flex;
+    justify-content: space-between;
+    padding: 5px 0;
 }
 .guide-example > div:last-child {
-  border-top: 1px solid #ffffff40;
-  margin: 6px 0;
-  padding-top: 10px;
-  font-size: 17px;
+    border-top: 1px solid #ffffff40;
+    margin: 6px 0;
+    padding-top: 10px;
+    font-size: 17px;
 }
 .help-actions {
-  margin-top: 18px;
+    margin-top: 18px;
 }
 .help-actions > :first-child {
-  margin-right: auto;
+    margin-right: auto;
 }
 .update-notes {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  max-height: 180px;
-  overflow: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    max-height: 180px;
+    overflow: auto;
 }

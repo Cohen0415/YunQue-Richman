@@ -19,16 +19,19 @@ fn load_book(db: tauri::State<Db>) -> Result<Option<Book>, String> {
     let conn = db.lock()?;
     ledger::read(&conn).map_err(|e| e.to_string())
 }
+
 #[tauri::command]
 fn save_book(db: tauri::State<Db>, book: Book) -> Result<Book, String> {
     let mut conn = db.lock()?;
     ledger::save(&mut conn, book).map_err(|e| e.to_string())
 }
+
 #[tauri::command]
 fn activity(db: tauri::State<Db>) -> Result<daily::State, String> {
     let conn = db.lock()?;
     daily::snapshot(&conn).map_err(|e| e.to_string())
 }
+
 #[tauri::command]
 fn change_activity(
     db: tauri::State<Db>,
@@ -39,6 +42,7 @@ fn change_activity(
     let mut conn = db.lock()?;
     daily::change(&mut conn, revision, input, undo).map_err(|e| e.to_string())
 }
+
 async fn save_as(
     window: tauri::WebviewWindow,
     label: String,
@@ -79,6 +83,7 @@ async fn save_as(
         .map_err(|_| "保存失败，请检查目标文件是否已打开或只读")?;
     Ok(true)
 }
+
 #[tauri::command]
 async fn export_file(
     db: tauri::State<'_, Db>,
@@ -99,6 +104,7 @@ async fn export_file(
     }
     save_as(window, label, ext, bytes).await
 }
+
 #[tauri::command]
 fn audit(db: tauri::State<Db>) -> Result<Vec<(String, String, i64, String)>, String> {
     let conn = db.lock()?;
@@ -109,6 +115,7 @@ fn audit(db: tauri::State<Db>) -> Result<Vec<(String, String, i64, String)>, Str
     rows.collect::<rusqlite::Result<Vec<_>>>()
         .map_err(|e| e.to_string())
 }
+
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_updater::Builder::new().build())

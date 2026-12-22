@@ -8,6 +8,12 @@
 
 涉及安全或隐私的问题请参阅 [安全报告说明](SECURITY.md)。
 
+## 代码格式
+
+TypeScript、TSX、CSS、JavaScript 和 Rust 使用 4 个空格缩进。独立函数之间空一行，函数的注释紧贴对应声明。JSON、YAML 和 Markdown 使用 2 个空格。
+
+在根目录运行 `npm run format` 自动整理前端、脚本、测试和 Rust 源码。提交前用 `npm run format:check` 只检查、不改写。编辑器可启用 EditorConfig 和项目本地的 Prettier；Rust 使用 rustfmt。
+
 ## 提交改动
 
 1. 从最新的 `main` 创建分支，一次处理一个明确的问题。涉及数据迁移时，使用演示账本。开发版和安装版可能共用本地账本，建议使用独立的 系统测试用户。
@@ -17,7 +23,7 @@
 ```powershell
 npm ci
 node scripts/check-version.mjs
-cargo fmt --manifest-path src-tauri/Cargo.toml --check
+npm run format:check
 npm test
 npm run build
 ```

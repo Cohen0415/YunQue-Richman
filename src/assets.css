@@ -1,139 +1,139 @@
 .asset-accounts .row {
-  grid-template-columns: 18% minmax(0, 1fr) 23% 210px;
+    grid-template-columns: 18% minmax(0, 1fr) 23% 210px;
 }
 .debt-accounts .row {
-  grid-template-columns: 18% minmax(0, 1fr) 23% 146px;
+    grid-template-columns: 18% minmax(0, 1fr) 23% 146px;
 }
 .account-order {
-  display: flex;
-  border-right: 1px solid var(--highlight);
-  padding-right: 5px;
+    display: flex;
+    border-right: 1px solid var(--highlight);
+    padding-right: 5px;
 }
 .account-order .ant-btn {
-  padding: 0;
-  width: 28px;
+    padding: 0;
+    width: 28px;
 }
 .account-order .ant-btn:not(:disabled) {
-  color: var(--primary);
+    color: var(--primary);
 }
 .row-actions {
-  display: flex;
-  justify-content: center;
-  gap: 6px;
+    display: flex;
+    justify-content: center;
+    gap: 6px;
 }
 .row-actions .asset-settings {
-  color: var(--primary);
-  gap: 5px;
-  padding: 0 6px;
+    color: var(--primary);
+    gap: 5px;
+    padding: 0 6px;
 }
 .asset-editor .ant-modal-title {
-  overflow-wrap: anywhere;
-  padding-right: 30px;
+    overflow-wrap: anywhere;
+    padding-right: 30px;
 }
 .asset-fields {
-  display: grid;
-  gap: 12px;
-  margin: 20px 0;
+    display: grid;
+    gap: 12px;
+    margin: 20px 0;
 }
 .asset-fields label .choice {
-  flex: 1;
-  margin-left: 10px;
+    flex: 1;
+    margin-left: 10px;
 }
 .asset-fields > div > span {
-  color: var(--muted);
-  font-size: 12px;
+    color: var(--muted);
+    font-size: 12px;
 }
 .asset-options {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 12px;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
 }
 .asset-groups summary {
-  cursor: pointer;
-  color: var(--primary);
+    cursor: pointer;
+    color: var(--primary);
 }
 .asset-options .ant-checkbox-wrapper {
-  font-size: 13px;
-  gap: 0;
+    font-size: 13px;
+    gap: 0;
 }
 .asset-options .ant-checkbox-wrapper > span:last-child {
-  padding-inline: 5px 0;
+    padding-inline: 5px 0;
 }
 .asset-options input {
-  height: 100%;
-  padding: 0;
+    height: 100%;
+    padding: 0;
 }
 .asset-stats {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
-  font-size: 13px;
-  color: var(--muted);
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+    font-size: 13px;
+    color: var(--muted);
 }
 .asset-stats strong {
-  display: block;
-  margin-top: 6px;
-  font-size: 17px;
-  overflow-wrap: anywhere;
+    display: block;
+    margin-top: 6px;
+    font-size: 17px;
+    overflow-wrap: anywhere;
 }
 .coverage,
 .attribute-line,
 .asset-groups details div {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  font-size: 13px;
-  overflow-wrap: anywhere;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 13px;
+    overflow-wrap: anywhere;
 }
 .coverage {
-  border-radius: 9px;
-  background: var(--tint);
-  padding: 11px 13px;
-  margin-top: 15px;
-  flex-wrap: wrap;
-  color: var(--muted);
+    border-radius: 9px;
+    background: var(--tint);
+    padding: 11px 13px;
+    margin-top: 15px;
+    flex-wrap: wrap;
+    color: var(--muted);
 }
 .coverage strong {
-  color: var(--primary);
-  margin-left: 4px;
+    color: var(--primary);
+    margin-left: 4px;
 }
 .asset-groups {
-  margin: 12px 0;
+    margin: 12px 0;
 }
 .asset-groups summary {
-  display: grid;
-  grid-template-columns: 16px 1fr 20% 30%;
-  border-bottom: 1px solid var(--highlight);
-  padding: 10px 2px;
+    display: grid;
+    grid-template-columns: 16px 1fr 20% 30%;
+    border-bottom: 1px solid var(--highlight);
+    padding: 10px 2px;
 }
 .asset-groups summary:before {
-  content: "▸";
+    content: "▸";
 }
 .asset-groups details[open] summary:before {
-  content: "▾";
+    content: "▾";
 }
 .asset-groups summary > :not(:first-child) {
-  text-align: right;
-  overflow-wrap: anywhere;
+    text-align: right;
+    overflow-wrap: anywhere;
 }
 .asset-groups details div {
-  padding: 7px 4px 7px 20px;
-  background: var(--tint);
+    padding: 7px 4px 7px 20px;
+    background: var(--tint);
 }
 .attribute-line {
-  padding: 6px 0;
+    padding: 6px 0;
 }
 .attribute-line span:nth-child(2) {
-  flex: 1;
-  color: var(--muted);
+    flex: 1;
+    color: var(--muted);
 }
 .asset-overview p {
-  font-size: 13px;
-  line-height: 1.7;
-  margin: 10px 0;
+    font-size: 13px;
+    line-height: 1.7;
+    margin: 10px 0;
 }
 .asset-overview h3 {
-  font-size: 14px;
-  margin: 16px 0 4px;
+    font-size: 14px;
+    margin: 16px 0 4px;
 }

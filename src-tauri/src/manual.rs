@@ -11,6 +11,7 @@ pub struct Journal {
     activity: String,
     lines: Vec<(String, String, String)>,
 }
+
 pub fn post(db: &mut Connection, revision: i64, x: Journal) -> Result<daily::State> {
     let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
     let state = daily::snapshot(&tx)?;
@@ -101,6 +102,7 @@ pub fn post(db: &mut Connection, revision: i64, x: Journal) -> Result<daily::Sta
     tx.commit()?;
     Ok(result)
 }
+
 #[tauri::command]
 pub fn journal(
     db: tauri::State<Db>,

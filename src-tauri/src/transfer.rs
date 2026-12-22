@@ -178,6 +178,7 @@ fn key(password: &str, salt: &[u8]) -> Result<LessSafeKey> {
         UnboundKey::new(&AES_256_GCM, &raw).map_err(|_| "无法初始化加密")?,
     ))
 }
+
 fn encrypt(archive: &Archive, password: &str) -> Result<Vec<u8>> {
     let mut header = [0; 28];
     OsRng
@@ -196,6 +197,7 @@ fn encrypt(archive: &Archive, password: &str) -> Result<Vec<u8>> {
         .map_err(|_| "加密失败")?;
     Ok([MAGIC, &header, &body].concat())
 }
+
 fn decrypt(data: &mut [u8], password: &str) -> Result<Archive> {
     if data.len() < 52 || data.len() > LIMIT || !data.starts_with(MAGIC) {
         return Err("不是支持的云雀迁移文件".into());

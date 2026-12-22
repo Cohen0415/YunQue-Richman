@@ -10,6 +10,7 @@ fn log(db: &Connection, action: &str, detail: &str) -> Result<()> {
     )?;
     Ok(())
 }
+
 pub fn close(db: &mut Connection, through: &str, revision: i64) -> Result<daily::State> {
     let tx = db.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
     let state = daily::snapshot(&tx)?;
@@ -42,6 +43,7 @@ pub fn close(db: &mut Connection, through: &str, revision: i64) -> Result<daily:
     tx.commit()?;
     Ok(s)
 }
+
 #[tauri::command]
 pub fn period_control(
     db: tauri::State<Db>,
@@ -51,6 +53,7 @@ pub fn period_control(
     let mut conn = db.lock()?;
     close(&mut conn, &through, revision).map_err(|e| e.to_string())
 }
+
 pub fn backup(db: &mut Connection, dir: &Path, restore: &str) -> Result<Vec<String>> {
     std::fs::create_dir_all(dir)?;
     let path = dir.join(format!(
@@ -139,6 +142,7 @@ pub fn backup(db: &mut Connection, dir: &Path, restore: &str) -> Result<Vec<Stri
     list.extend(files.into_iter().rev());
     Ok(list)
 }
+
 #[tauri::command]
 pub fn backups(
     app: tauri::AppHandle,

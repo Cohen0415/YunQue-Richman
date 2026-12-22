@@ -22,6 +22,7 @@ impl Db {
             access: Mutex::new(Access { settings, locked }),
         })
     }
+
     pub fn lock(&self) -> std::result::Result<MutexGuard<'_, Connection>, String> {
         let guard = self.access.lock().map_err(|_| "设置不可用")?;
         if guard.locked {
@@ -29,6 +30,7 @@ impl Db {
         }
         self.ledger.lock().map_err(|_| "账本不可用".into())
     }
+
     fn update(&self, action: &str, password: &str, next: &str) -> Result<(bool, bool)> {
         use rusqlite::OptionalExtension;
         let mut access = self.access.lock().map_err(|_| "设置不可用")?;
@@ -79,6 +81,7 @@ impl Db {
         Ok((enabled, access.locked))
     }
 }
+
 #[tauri::command]
 pub async fn protection(
     db: tauri::State<'_, Db>,
